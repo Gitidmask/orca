@@ -37,6 +37,7 @@ import { toastProjectRemovalFailure } from './repo-removal-failure-toast'
 import { replayPendingRuntimeRepoRemovalsIfReady } from './pending-runtime-repo-removal-replay'
 import { isRuntimeEnvironmentRegistered } from './runtime-environment-registration'
 import { getKnownRepoWorktreeIds } from './repo-worktree-ids'
+import { deleteConversationsForRemovedWorkspace } from '@/components/sidebar/conversations/conversation-workspace-removal'
 
 /** removeProject body; createRepoSlice keeps the enclosing-removal scope eager and loads this on first use. */
 export function createRemoveProjectBody(
@@ -257,6 +258,13 @@ export function createRemoveProjectBody(
               : {})
           }
         })
+        for (const worktreeId of worktreeIds) {
+          await deleteConversationsForRemovedWorkspace({
+            profile: get().activeOrcaProfileId ?? null,
+            workspaceId: worktreeId,
+            executionHostId: ownerHostId
+          })
+        }
       } catch (err) {
         console.error('Failed to remove repo:', err)
         // Why: bulk and background callers aggregate their own failures, so only opted-in single-project entry points toast (#11994).

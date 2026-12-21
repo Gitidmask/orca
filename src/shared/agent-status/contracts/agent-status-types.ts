@@ -68,6 +68,8 @@ export type AgentStatusEntry = {
   state: AgentStatusState
   /** Ongoing work that does not require foreground agent execution. Only valid while working. */
   workingMode?: AgentWorkingMode
+  /** While the lead's turn is over and only background shells keep the row working, what they run. */
+  backgroundCommands?: string[]
   /** Cache the latest prompt across tool events until a new prompt/reset; empty means unknown. */
   prompt: string
   /** Timestamp (ms) of the last status update. */

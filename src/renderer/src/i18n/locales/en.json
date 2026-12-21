@@ -3453,10 +3453,43 @@
       "terminal": "Terminal",
       "gitReview": "Git & review",
       "appearance": "Appearance",
+      "personalization": "Personalization",
       "notifications": "Notifications",
       "keyboardShortcuts": "Keyboard shortcuts",
       "privacySecurity": "Privacy & security",
       "usageAccounts": "Usage & accounts"
+    },
+    "personalization": {
+      "description": "Conversation list, reveal current, and notification click preferences.",
+      "keywords": {
+        "notification": "notification",
+        "click": "click",
+        "conversations": "conversations",
+        "original": "original",
+        "workspace": "workspace",
+        "revealCurrent": "reveal current",
+        "done": "done",
+        "completed": "completed",
+        "hours": "hours"
+      },
+      "notificationClick": {
+        "title": "Open conversations from notifications",
+        "description": "Desktop notification clicks open the Conversations panel instead of the workspace."
+      },
+      "showOriginal": {
+        "title": "Show original conversations",
+        "description": "Restore the original conversation panel in workspaces."
+      },
+      "revealCurrent": {
+        "title": "Show Reveal current",
+        "description": "Show the Reveal current button in the Conversations panel."
+      },
+      "doneAfter": {
+        "title": "Done after",
+        "description": "Hours without a new user message before a conversation moves to Done.",
+        "invalid": "Enter a number greater than 0.",
+        "hours": "hours"
+      }
     },
     "openIn": {
       "labelRequired": "Enter a menu label to save this app.",
@@ -35566,6 +35599,7 @@
     "account": "Account",
     "signIn": "Sign in",
     "activity": "Activity",
+    "conversations": "Conversations",
     "activityNew": "New activity",
     "autoHide": "Auto-hide rail",
     "keepOpen": "Keep rail open",
@@ -36053,6 +36087,9 @@
     "collapse": "Collapse threads",
     "reopen": "Reopen thread",
     "markDone": "Mark as done",
+    "rename": "Change Title",
+    "renameInput": "Rename conversation {{title}}",
+    "renameError": "Could not rename the thread.",
     "delete": "Delete thread",
     "deleteTitle": "Delete thread “{{title}}”?",
     "deleteClosed": "This removes the thread from the sidebar. Saved sessions and workspace files are kept.",

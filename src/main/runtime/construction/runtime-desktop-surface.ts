@@ -36,6 +36,8 @@ export type RuntimeDesktopSurface = {
     worktreeId?: string
     paneKey?: string
     botId?: string
+    /** When true, a click opens the main window's global Conversations panel. */
+    openConversationsPanel?: boolean
   }): boolean
   /** Sends to every open renderer window. Absent where there is no desktop. */
   sendToRenderers?(channel: string, payload: unknown): void

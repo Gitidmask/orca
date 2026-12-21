@@ -13,6 +13,7 @@ import { Bell } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { appStoreActions } from '@/store/actions'
+import { selectShowOriginalConversationPanel } from '../../../../../shared/settings/conversation-personalization'
 
 const LazyAgentsSidebarIntroPopoverContent = lazyWithPreload(
   () =>
@@ -92,10 +93,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
   )
   const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
   const inboxShowing = !scopedWindow && activityInbox && agentsViewActive
-  const threadsEnabled = useAppStoreKey(
-    'settings',
-    (settings) => settings?.experimentalThreadsView === true
-  )
+  const threadsEnabled = useAppStoreKey('settings', selectShowOriginalConversationPanel)
   const sidebarTitle = inboxShowing
     ? t('appRail.activity', 'Activity')
     : groupBy === 'repo' && (scopedWindow || agentsViewActive || !threadsEnabled)

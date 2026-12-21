@@ -1,5 +1,6 @@
 import { StatsPane } from '../../stats/StatsPane'
 import { AppearancePane } from '../appearance/AppearancePane'
+import { PersonalizationPane } from '../personalization/PersonalizationPane'
 import { ChatSettingsSection } from '../chat/ChatSettingsSection'
 import { InputPane } from '../input/InputPane'
 import { NotificationsPane } from '../notifications/NotificationsPane'
@@ -40,6 +41,28 @@ export function renderAppearanceSettingsSection(
           warpThemes={model.warpThemes}
           hostScope={model.settingsHostScope}
         />
+      ) : null}
+    </SettingsSection>
+  )
+}
+
+export function renderPersonalizationSettingsSection(
+  context: SettingsRenderContext,
+  t: Translate = translate
+): React.JSX.Element {
+  const { model, navigation, view } = context
+  return (
+    <SettingsSection
+      id="personalization"
+      title={t('settings.pages.personalization', 'Personalization')}
+      description={t(
+        'settings.personalization.description',
+        'Conversation list, reveal current, and notification click preferences.'
+      )}
+      searchEntries={navigation.getSectionSearchEntries('personalization')}
+    >
+      {view.isSectionMounted('personalization') ? (
+        <PersonalizationPane settings={model.settings} updateSettings={model.updateSettings} />
       ) : null}
     </SettingsSection>
   )

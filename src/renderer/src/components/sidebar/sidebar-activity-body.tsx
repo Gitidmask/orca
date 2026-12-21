@@ -5,6 +5,7 @@ import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectRailPageHidesWorkspaceList } from '@/components/app-rail/app-rail-layout'
 import type { SidebarAgentsListProps } from '../activity/sidebar/SidebarAgentsList'
+import { useConversationHistory } from './conversations/conversation-history-context'
 
 // Load the shared Activity badge/list pipeline after the sidebar shell.
 const SidebarAgentsList = lazyWithPreload(() => import('../activity/sidebar/SidebarAgentsList'))
@@ -66,6 +67,7 @@ export function ThreadsSection(props: {
   projectsFirst: boolean
 }) {
   const { visible } = props
+  const { history } = useConversationHistory()
   return (
     <RecoverableRenderErrorBoundary
       boundaryId="sidebar.threads"
@@ -74,7 +76,12 @@ export function ThreadsSection(props: {
       reportAsCrash={visible}
       fallback={visible ? undefined : () => null}
     >
-      <SidebarThreads.WithFallback {...props} recoveryEnabled={visible} fallback={null} />
+      <SidebarThreads.WithFallback
+        {...props}
+        history={history}
+        recoveryEnabled={visible}
+        fallback={null}
+      />
     </RecoverableRenderErrorBoundary>
   )
 }

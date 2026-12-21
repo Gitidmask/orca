@@ -277,8 +277,10 @@ export function ExperimentalPane({
             </div>
             <Switch
               id="threads-view-switch"
-              checked={settings.experimentalThreadsView === true}
-              onCheckedChange={(checked) => updateSettings({ experimentalThreadsView: checked })}
+              checked={settings.showOriginalConversationPanel === true}
+              onCheckedChange={(checked) =>
+                updateSettings({ showOriginalConversationPanel: checked })
+              }
             />
           </div>
         </SearchableSetting>

@@ -4,6 +4,10 @@ import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectRailPageHidesWorkspaceList } from './app-rail-layout'
+import {
+  isConversationsPanelOpen,
+  setConversationsPanelOpen
+} from '@/components/sidebar/conversations/conversation-panel-state'
 
 type PageCloseActions = Pick<
   UISlice,
@@ -105,7 +109,12 @@ export function isListRailItemActive(
  */
 export function activateListRailItem(store: RailNavigationStore, item: ListRailItemId): void {
   const { getState } = store
+  const conversationsOpen = isConversationsPanelOpen()
+  setConversationsPanelOpen(false)
   if (isListRailItemActive(getState(), item)) {
+    if (conversationsOpen && getState().sidebarOpen) {
+      return
+    }
     getState().toggleSidebar()
     return
   }

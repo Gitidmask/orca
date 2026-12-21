@@ -59,6 +59,8 @@ import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { appStoreActions } from '@/store/actions'
 import { sidebarSectionOrder } from '../../../../shared/sidebar-section-order'
+import { selectShowOriginalConversationPanel } from '../../../../shared/settings/conversation-personalization'
+import { SidebarConversationsLayer } from './conversations/SidebarConversationsLayer'
 
 type SidebarProps = {
   worktreeScrollOffsetRef: React.MutableRefObject<number>
@@ -141,7 +143,6 @@ function Sidebar({
     solidifyWorkspaceBoardFromDrag,
     cancelWorkspaceBoardDragPreview
   } = useWorkspaceBoardPanel()
-
   const previousRepoCountRef = React.useRef(repoCount)
   useEffect(() => {
     const repoCountChanged = previousRepoCountRef.current !== repoCount
@@ -175,7 +176,7 @@ function Sidebar({
   const sectionOrder = sidebarSectionOrder({ sidebarProjectsFirst, sidebarThreadsPosition })
   // One reading with the workspace shortcut, which must know a Projects fold applies before Bots mounts.
   const botsShown = useAppStore((s) => !setScoped && selectSidebarBotsShown(s))
-  const threadsEnabled = !setScoped && settings?.experimentalThreadsView === true
+  const threadsEnabled = !setScoped && selectShowOriginalConversationPanel(settings)
   const threadsShown = threadsEnabled && sidebarBody !== 'agents'
   const projectsCollapsed = useAppStoreKey(
     'collapsedGroups',
@@ -313,64 +314,70 @@ function Sidebar({
           aria-hidden={hiddenByRailPage || undefined}
           {...(setScoped ? {} : dropHandlers)}
         >
-          {/* Keep one history owner across sidebar toggles, including clients without IndexedDB. */}
-          {(rowsMounted || threadsEnabled) && (
-            <>
-              <SidebarSectionDragArea sidebarStyle={leftSidebarStyle}>
-                <SidebarContentViewport>
-                  {botScoped ? (
-                    <SidebarBotsSection.WithFallback
-                      fallback={<SidebarLoadingStatus section="bots" />}
-                      onOpenBot={closeWorkspaceBoard}
-                      windowScoped
-                    />
-                  ) : workspaceScoped || projectScoped ? (
-                    <ScopedWindowSidebarHost
-                      visible={sidebarOpen}
-                      isTab={tabWindow}
-                      projectRepoId={projectClaim?.repoId}
-                      onOpenBot={closeWorkspaceBoard}
-                      worktreeScrollOffsetRef={worktreeScrollOffsetRef}
-                      worktreeScrollAnchorRef={worktreeScrollAnchorRef}
+          <SidebarConversationsLayer
+            hiddenByRailPage={hiddenByRailPage}
+            sidebarOpen={sidebarOpen}
+            onOpen={closeWorkspaceBoard}
+          >
+            {/* Keep one history owner across sidebar toggles, including clients without IndexedDB. */}
+            {(rowsMounted || threadsEnabled) && (
+              <>
+                <SidebarSectionDragArea sidebarStyle={leftSidebarStyle}>
+                  <SidebarContentViewport>
+                    {botScoped ? (
+                      <SidebarBotsSection.WithFallback
+                        fallback={<SidebarLoadingStatus section="bots" />}
+                        onOpenBot={closeWorkspaceBoard}
+                        windowScoped
+                      />
+                    ) : workspaceScoped || projectScoped ? (
+                      <ScopedWindowSidebarHost
+                        visible={sidebarOpen}
+                        isTab={tabWindow}
+                        projectRepoId={projectClaim?.repoId}
+                        onOpenBot={closeWorkspaceBoard}
+                        worktreeScrollOffsetRef={worktreeScrollOffsetRef}
+                        worktreeScrollAnchorRef={worktreeScrollAnchorRef}
+                        workspaceBoardOpen={workspaceBoardOpen}
+                        onWorktreeCardClick={closeWorkspaceBoard}
+                        onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+                        onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                        onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                        onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                        projectsCollapseTarget={collapseTarget}
+                        onProjectsCollapseTargetChange={setCollapseTarget}
+                      />
+                    ) : (
+                      <>
+                        {!rowsMounted || (activityInbox && sidebarBody === 'agents') ? null : (
+                          <SidebarNav projectScoped={false} />
+                        )}
+                        {sectionOrder.map((section) =>
+                          rowsMounted || section === 'threads' ? sections[section] : null
+                        )}
+                      </>
+                    )}
+                  </SidebarContentViewport>
+                </SidebarSectionDragArea>
+
+                {/* Popped-out windows omit setup prompts, update pills, and the bottom settings/footer bar. */}
+                {!rowsMounted || setScoped ? null : (
+                  <div className="relative mt-auto shrink-0">
+                    <LazySetupScriptPromptCard />
+                    <SidebarUpdatePillGate />
+
+                    <SidebarToolbar
+                      workspaceBoardAvailable={workspaceBoardAvailable}
                       workspaceBoardOpen={workspaceBoardOpen}
-                      onWorktreeCardClick={closeWorkspaceBoard}
-                      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
-                      onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-                      onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-                      onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-                      projectsCollapseTarget={collapseTarget}
-                      onProjectsCollapseTargetChange={setCollapseTarget}
+                      workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                      onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                      projectScoped={false}
                     />
-                  ) : (
-                    <>
-                      {!rowsMounted || (activityInbox && sidebarBody === 'agents') ? null : (
-                        <SidebarNav projectScoped={false} />
-                      )}
-                      {sectionOrder.map((section) =>
-                        rowsMounted || section === 'threads' ? sections[section] : null
-                      )}
-                    </>
-                  )}
-                </SidebarContentViewport>
-              </SidebarSectionDragArea>
-
-              {/* Popped-out windows omit setup prompts, update pills, and the bottom settings/footer bar. */}
-              {!rowsMounted || setScoped ? null : (
-                <div className="relative mt-auto shrink-0">
-                  <LazySetupScriptPromptCard />
-                  <SidebarUpdatePillGate />
-
-                  <SidebarToolbar
-                    workspaceBoardAvailable={workspaceBoardAvailable}
-                    workspaceBoardOpen={workspaceBoardOpen}
-                    workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                    onWorkspaceBoardToggle={toggleWorkspaceBoard}
-                    projectScoped={false}
-                  />
-                </div>
-              )}
-            </>
-          )}
+                  </div>
+                )}
+              </>
+            )}
+          </SidebarConversationsLayer>
 
           {!setScoped && sidebarOpen && affordance.visible ? (
             <SidebarProjectDropOverlay affordance={affordance} />

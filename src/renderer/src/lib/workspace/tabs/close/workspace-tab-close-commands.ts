@@ -18,6 +18,8 @@ import { resolveStructuredChatTabName } from '@/runtime/native-chat/naming/struc
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { useRunningTerminalCloseConfirmStore } from '@/store/slices/tabs/closing/running-terminal-close-confirm'
 import { isBotChatTab } from '@/components/bots/bot-workspace'
+import { selectShowOriginalConversationPanel } from '../../../../../../shared/settings/conversation-personalization'
+import { completeConversationsForClosedTab } from './conversation-tab-close-completion'
 
 export function createWorkspaceTabCloseCommands({
   worktreeId,
@@ -67,6 +69,10 @@ export function createWorkspaceTabCloseCommands({
           return
         }
         if (state.closeUnifiedTab(item.id)) {
+          completeConversationsForClosedTab({
+            profile: state.activeOrcaProfileId,
+            tab: live ?? item
+          })
           whenEmptied?.()
         }
       }
@@ -103,7 +109,7 @@ export function createWorkspaceTabCloseCommands({
               const chat = live ?? item
               const current = useAppStore.getState()
               if (
-                current.settings?.experimentalThreadsView &&
+                selectShowOriginalConversationPanel(current.settings) &&
                 isListedThreadChat(
                   current.activeOrcaProfileId,
                   chat,
@@ -135,7 +141,13 @@ export function createWorkspaceTabCloseCommands({
       closeTerminalTab(item.entityId, {
         reason: 'user',
         ...(opts?.skipRunningProcessConfirm ? { skipRunningProcessConfirm: true } : {}),
-        ...(whenEmptied ? { onClosed: whenEmptied } : {})
+        onClosed: () => {
+          completeConversationsForClosedTab({
+            profile: useAppStore.getState().activeOrcaProfileId,
+            tab: item
+          })
+          whenEmptied?.()
+        }
       })
       return
     }

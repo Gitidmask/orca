@@ -323,7 +323,8 @@ export class RuntimeMobileNotificationController {
           sound,
           worktreeId,
           paneKey,
-          botId
+          botId,
+          openConversationsPanel: settings?.openConversationsOnClick === true
         })
       } catch {
         // Headless runtimes still relay the notice to phones.

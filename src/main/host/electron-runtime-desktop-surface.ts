@@ -19,6 +19,7 @@ import {
   resolveOwnerNoticeClickTarget
 } from '../ipc/notifications/notification-click-route'
 import { routeBotOpenInMain } from '../window/ownership/bot-open-routing'
+import { openAppViewInMainWindow } from '../startup/main-window/main-window-actions'
 
 function openOnClick(notification: Notification, target: OwnerNoticeClickTarget): void {
   const click = (): void => {
@@ -36,17 +37,40 @@ function openOnClick(notification: Notification, target: OwnerNoticeClickTarget)
   notification.once('failed', release)
 }
 
+function openConversationsOnClick(notification: Notification): void {
+  const click = (): void => {
+    release()
+    void openAppViewInMainWindow({ view: 'conversations' })
+  }
+  const release = retainNotificationUntilRelease(notification, () => {
+    notification.removeListener('click', click)
+    notification.removeListener('failed', release)
+  })
+  notification.once('click', click)
+  notification.once('failed', release)
+}
+
 export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
-  showNotification: ({ title, body, sound, worktreeId, paneKey, botId }) => {
+  showNotification: ({
+    title,
+    body,
+    sound,
+    worktreeId,
+    paneKey,
+    botId,
+    openConversationsPanel
+  }) => {
     if (!Notification.isSupported()) {
       return false
     }
     const clickTarget = resolveOwnerNoticeClickTarget({ worktreeId, paneKey, botId })
     const show = ({ silent, play }: ChosenNotificationSound): void => {
       const notification = new Notification({ title, body, silent })
-      if (clickTarget) {
+      if (openConversationsPanel) {
+        openConversationsOnClick(notification)
+      } else if (clickTarget) {
         openOnClick(notification, clickTarget)
       }
       showDesktopNotification(notification)

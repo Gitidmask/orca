@@ -1,4 +1,6 @@
 import { readHistory, saveChanges, type SavedThread } from './thread-record'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { planConversationWorkspaceRemoval } from '../conversations/conversation-workspace-removal-plan'
 
 export function restoreCompletion(latest: SavedThread, record: SavedThread): SavedThread {
   return {
@@ -65,6 +67,39 @@ function createHistoryWriter(profile: string) {
       }
     }
   }
+  async function remove(rows: readonly SavedThread[]) {
+    if (!rows.length) {
+      return
+    }
+    const targets = new Map(rows.map((row) => [row.key, row]))
+    for (const key of targets.keys()) {
+      pending.set(key, null)
+    }
+    try {
+      while ([...targets.keys()].some((key) => pending.get(key) === null)) {
+        await flush()
+      }
+    } catch (error) {
+      for (const [key, row] of targets) {
+        if (pending.get(key) === null) {
+          pending.set(key, row)
+        }
+      }
+      throw error
+    }
+  }
+  async function removeWorkspace(workspaceId: string, executionHostId: ExecutionHostId) {
+    await tail
+    const targets = new Map<string, SavedThread>()
+    const pendingRows = [...pending.values()].filter((row): row is SavedThread => row !== null)
+    for (const row of planConversationWorkspaceRemoval(
+      [...(await readHistory(profile)), ...pendingRows],
+      { workspaceId, executionHostId }
+    )) {
+      targets.set(row.key, row)
+    }
+    await remove([...targets.values()])
+  }
   function flush() {
     if (!pending.size || queued) {
       return queued ?? tail
@@ -127,6 +162,8 @@ function createHistoryWriter(profile: string) {
           choices.delete(row.key)
         }
       }
-    }
+    },
+    remove,
+    removeWorkspace
   }
 }

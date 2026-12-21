@@ -18,6 +18,7 @@ import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { assertRuntimeStatusCompatible } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { normalizeTerminalQuickCommands } from '../../../../../shared/terminal/quick-commands/terminal-quick-commands'
+import { applyConversationPersonalizationSettingsUpdate } from '../../../../../shared/settings/conversation-personalization'
 import { assertTerminalQuickCommandsStorable } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-prompt-limit'
 import { normalizeTerminalCustomThemes } from '../../../../../shared/terminal-themes/terminal-custom-themes'
 import { normalizeTaskProviderSettings } from '../../../../../shared/work-items/task-providers'
@@ -141,6 +142,7 @@ function normalizeSettingsUpdates(
       updates.mobilePairingCustomAddresses
     )
   }
+  applyConversationPersonalizationSettingsUpdate(sanitizedUpdates, updates, currentSettings)
   return sanitizedUpdates
 }
 

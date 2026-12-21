@@ -155,6 +155,13 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
     members: ['appearance']
   },
   {
+    id: 'personalization',
+    group: 'app',
+    titleKey: 'settings.pages.personalization',
+    titleDefault: 'Personalization',
+    members: ['personalization']
+  },
+  {
     id: 'notifications',
     group: 'app',
     titleKey: 'settings.pages.notifications',

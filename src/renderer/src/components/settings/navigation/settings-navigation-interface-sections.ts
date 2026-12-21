@@ -9,12 +9,21 @@ import { getChatLaunchSearchEntries } from '@/components/settings/chat/chat-laun
 import { getChatPermissionSearchEntry } from '@/components/settings/chat/chat-permission-search'
 import { getInputPaneSearchEntries } from '@/components/settings/input/input-search'
 import { getNotificationsPaneSearchEntries } from '@/components/settings/notifications/notifications-search'
+import { getPersonalizationPaneSearchEntries } from '@/components/settings/personalization/personalization-search'
 import { getShortcutsPaneSearchEntries } from '@/components/settings/shortcuts/shortcuts-search'
 import { getStatsPaneSearchEntries } from '@/components/stats/stats-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
-import { BarChart3, Bell, Keyboard, MessageSquare, Palette, TextCursorInput } from 'lucide-react'
+import {
+  BarChart3,
+  Bell,
+  Keyboard,
+  MessageSquare,
+  Palette,
+  SlidersHorizontal,
+  TextCursorInput
+} from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
 export function buildInterfaceSettingsSections(
@@ -86,6 +95,17 @@ export function buildInterfaceSettingsSections(
       ),
       icon: TextCursorInput,
       searchEntries: getInputPaneSearchEntries(),
+      group: 'interface'
+    },
+    {
+      id: 'personalization',
+      title: t('settings.pages.personalization', 'Personalization'),
+      description: t(
+        'settings.personalization.description',
+        'Conversation list, reveal current, and notification click preferences.'
+      ),
+      icon: SlidersHorizontal,
+      searchEntries: getPersonalizationPaneSearchEntries(),
       group: 'interface'
     },
     ...(showDesktopOnlySettings

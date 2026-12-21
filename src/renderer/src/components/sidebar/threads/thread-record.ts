@@ -149,12 +149,10 @@ export function closedThread(
   return thread
 }
 
-const WEEK = 7 * 24 * 60 * 60 * 1000
-
 export function completionDeadline(row: SavedThread) {
-  return row.done || row.archived || row.protectedFromCompletion || row.at <= 0
-    ? Infinity
-    : Math.max(row.at, row.reopenedAt ?? 0) + WEEK
+  void row
+  // The conversation history provider owns completion so the user's threshold and live status rules apply.
+  return Infinity
 }
 
 export function settleInactive(row: SavedThread, now: number): SavedThread {

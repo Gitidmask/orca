@@ -64,10 +64,43 @@
       "terminal": "终端",
       "gitReview": "Git 与代码审查",
       "appearance": "外观",
+      "personalization": "个性化配置",
       "notifications": "通知",
       "keyboardShortcuts": "键盘快捷键",
       "privacySecurity": "隐私与安全",
       "usageAccounts": "用量与账户"
+    },
+    "personalization": {
+      "description": "对话列表、显示当前项与消息通知跳转偏好。",
+      "keywords": {
+        "notification": "通知",
+        "click": "点击",
+        "conversations": "对话",
+        "original": "原有对话",
+        "workspace": "工作区",
+        "revealCurrent": "显示当前项",
+        "done": "已完成",
+        "completed": "完成",
+        "hours": "小时"
+      },
+      "notificationClick": {
+        "title": "消息通知跳转",
+        "description": "开启后，点击桌面通知会打开“对话”面板，而不是工作区。"
+      },
+      "showOriginal": {
+        "title": "显示原有对话",
+        "description": "恢复工作区中原有的对话面板。"
+      },
+      "revealCurrent": {
+        "title": "显示当前项",
+        "description": "在“对话”面板中显示用于定位当前对话的按钮。"
+      },
+      "doneAfter": {
+        "title": "已完成时间阈值",
+        "description": "超过多少小时没有新的用户消息后，对话会自动归入“已完成”。",
+        "invalid": "请输入大于 0 的数字。",
+        "hours": "小时"
+      }
     },
     "chat": {
       "permissionsAgentsLink": "设置 → 智能体",
@@ -35487,6 +35520,7 @@
     "pageRegion": "页面",
     "signIn": "登录",
     "activity": "活动",
+    "conversations": "对话",
     "activityNew": "新活动",
     "autoHide": "自动隐藏导航栏",
     "keepOpen": "保持导航栏展开",
@@ -36019,6 +36053,9 @@
     "collapse": "收起对话",
     "reopen": "重新打开对话",
     "markDone": "标记为已完成",
+    "rename": "更改标题",
+    "renameInput": "重命名对话 {{title}}",
+    "renameError": "无法修改对话标题。",
     "delete": "删除对话",
     "deleteTitle": "删除对话“{{title}}”？",
     "deleteClosed": "此操作会从侧边栏移除该对话。已保存的会话和工作区文件会保留。",

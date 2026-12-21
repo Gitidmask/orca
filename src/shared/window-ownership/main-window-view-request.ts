@@ -10,6 +10,7 @@ export const MAIN_WINDOW_APP_VIEWS = [
   'mobile',
   'plugins',
   'activity',
+  'conversations',
   'app-update'
 ] as const
 

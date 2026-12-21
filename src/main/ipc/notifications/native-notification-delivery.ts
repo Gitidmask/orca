@@ -31,6 +31,8 @@ import {
   closeDesktopNotification,
   showDesktopNotification
 } from '../../notifications/desktop-notification'
+import { openAppViewInMainWindow } from '../../startup/main-window/main-window-actions'
+import { notificationClickDestination } from '../../../shared/notifications/notification-click-destination'
 
 export function deliverNativeNotification(
   args: NotificationDispatchRequest,
@@ -106,10 +108,20 @@ export function deliverNativeNotification(
     args.paneKey,
     args.surface === 'agent-session'
   )
-  if (clickRoute && workspaceIdentity) {
+  const destination = notificationClickDestination({
+    openConversationsOnClick: settings.openConversationsOnClick === true,
+    hasWorkspaceTarget: Boolean(clickRoute && workspaceIdentity)
+  })
+  if (destination !== 'none') {
     clickHandler = () => {
       release()
-      void openNotificationClickRoute(clickRoute, workspaceIdentity)
+      if (destination === 'conversations') {
+        void openAppViewInMainWindow({ view: 'conversations' })
+        return
+      }
+      if (clickRoute && workspaceIdentity) {
+        void openNotificationClickRoute(clickRoute, workspaceIdentity)
+      }
     }
     notification.on('click', clickHandler)
   }

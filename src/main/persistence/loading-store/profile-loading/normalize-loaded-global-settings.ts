@@ -14,6 +14,7 @@ import { normalizeOpenInApplications } from '../../../../shared/editor/launch/op
 
 import { normalizeTerminalShortcutPolicy } from '../../../../shared/keybindings/effective'
 import { normalizeAppIconId } from '../../../../shared/app-lifecycle/identity/app-icon'
+import { normalizeConversationPersonalizationSettings } from '../../../../shared/settings/conversation-personalization'
 import { normalizeTerminalCustomThemes } from '../../../../shared/terminal-themes/terminal-custom-themes'
 import { normalizePluginOwnedSettings } from '../../../../shared/plugins/capabilities/plugin-owned-settings'
 import {
@@ -240,6 +241,7 @@ export function normalizeLoadedGlobalSettings(
       codex: parsed.settings?.codexManagedAccounts
     }),
     notifications: normalizedNotifications,
+    ...normalizeConversationPersonalizationSettings(parsed.settings),
     sourceControlAi: migratedSourceControlAi,
     sourceControlGroupOrder: normalizedSourceControlGroupOrder,
     giteaApiBaseUrl: normalizeGiteaApiBaseUrlSetting(parsed.settings?.giteaApiBaseUrl),

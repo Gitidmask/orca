@@ -39,6 +39,7 @@ import {
 import { folderWorkspaceOwnerTarget } from './folder-workspace-routing'
 import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
 import { forgetNativeChatCliForkOriginsForWorktree } from '@/lib/agent-session/resume/cli-fork/native-chat-cli-fork-origins'
+import { deleteConversationsForRemovedWorkspace } from '@/components/sidebar/conversations/conversation-workspace-removal'
 
 export function createFolderWorkspaceDeleteAction(
   set: Parameters<StateCreator<AppState>>[0],
@@ -89,6 +90,11 @@ export function createFolderWorkspaceDeleteAction(
         ),
         folderWorkspacePathStatuses: {}
       }))
+      await deleteConversationsForRemovedWorkspace({
+        profile: get().activeOrcaProfileId ?? null,
+        workspaceId: workspaceKey,
+        executionHostId: ownerHostId
+      })
       const origin = target.kind === 'local' ? 'local' : `runtime:${target.environmentId}`
       chatDrafts.deleteWorkspaceChatDraftOwners(
         chatDraftKeys,

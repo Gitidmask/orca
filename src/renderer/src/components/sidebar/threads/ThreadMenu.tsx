@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Check, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -15,6 +15,7 @@ export function ThreadMenu({
   done,
   action,
   onToggle,
+  onRename,
   onDelete
 }: {
   disabled?: boolean
@@ -22,6 +23,7 @@ export function ThreadMenu({
   done: boolean
   action: string
   onToggle?: () => void
+  onRename?: () => void
   onDelete: () => void
 }) {
   const t = useTranslate()
@@ -33,14 +35,18 @@ export function ThreadMenu({
       </ContextMenuTrigger>
       <ContextMenuContent>
         {onToggle && (
-          <>
-            <ContextMenuItem onSelect={onToggle}>
-              <Icon />
-              {action}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
+          <ContextMenuItem onSelect={onToggle}>
+            <Icon />
+            {action}
+          </ContextMenuItem>
         )}
+        {onRename && (
+          <ContextMenuItem disabled={disabled} onSelect={onRename}>
+            <Pencil />
+            {t('threads.rename', 'Change Title')}
+          </ContextMenuItem>
+        )}
+        {(onToggle || onRename) && <ContextMenuSeparator />}
         <ContextMenuItem disabled={disabled} variant="destructive" onSelect={onDelete}>
           <Trash2 />
           {t('threads.delete', 'Delete thread')}

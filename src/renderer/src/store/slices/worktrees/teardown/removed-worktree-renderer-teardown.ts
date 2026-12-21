@@ -19,6 +19,7 @@ import {
   type ConfirmedUnsavedDiscards
 } from './removed-workspace-unsaved-files'
 import { forgetDesktopCreatedServerTabsOf } from '@/store/workspace-layout/frames/desktop-created-server-tabs'
+import { deleteConversationsForRemovedWorkspace } from '@/components/sidebar/conversations/conversation-workspace-removal'
 import type { WorktreeStateBeforeRemoval } from './worktree-state-before-removal'
 
 /** After backend success: unregister browsers before other teardown, then dispose SSH relay only after terminals so mounted panes cannot hit a missing relay. */
@@ -102,6 +103,11 @@ export async function tearDownRemovedWorktreeRendererState(args: {
     requiredExecutionHostId ?? hostId,
     args.confirmedDiscards
   )
+  await deleteConversationsForRemovedWorkspace({
+    profile: get().activeOrcaProfileId ?? null,
+    workspaceId: worktreeId,
+    executionHostId: requiredExecutionHostId ?? hostId
+  })
   retireRemovedWorktreeTerminalNotices(beforeRemoval.terminalNotices)
   // Purge destroyed-target projects after row removal so selection clears with the row, not earlier.
   await purgeOrphanedRuntimeSshProjects(get, runtimeCleanup.destroyedSshTargetIds)

@@ -50,6 +50,9 @@ vi.mock('@/components/right-sidebar/visibility/right-sidebar-visibility', () => 
 }))
 vi.mock('../components/sidebar/index', () => ({ default: () => null }))
 vi.mock('../components/app-rail/AppRail', () => ({ AppRail: () => null }))
+vi.mock('../components/sidebar/conversations/conversation-history-context', () => ({
+  ConversationHistoryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>
+}))
 vi.mock('@/components/right-sidebar/right-sidebar-preload', () => ({
   RightSidebar: () => <div data-testid="right-sidebar" />
 }))

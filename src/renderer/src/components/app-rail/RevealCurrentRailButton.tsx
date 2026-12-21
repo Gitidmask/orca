@@ -1,5 +1,8 @@
 import React from 'react'
 import { Crosshair } from 'lucide-react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useConversationsPanelOpenState } from '@/components/sidebar/conversations/conversation-panel-state'
+import { useConversationRevealCurrentControl } from '@/components/sidebar/conversations/conversation-reveal-current'
 import { useRevealCurrentControl } from '@/components/sidebar/worktree-list/navigation/ScrollToCurrentWorkspaceToolbarButton'
 import {
   APP_RAIL_ICON_SIZE,
@@ -9,9 +12,14 @@ import {
   RailItem
 } from './AppRailButton'
 
-/** The list footer's Reveal current, on the rail above the account button while the Workspaces list is in front. */
+/** The list footer's Reveal current, on the rail above the account button while a list is in front. */
 export function RevealCurrentRailButton({ tabStop }: { tabStop: boolean }): React.JSX.Element {
-  const control = useRevealCurrentControl()
+  const activeView = useAppStoreKey('activeView')
+  const conversationsOpen = useConversationsPanelOpenState()
+  const workspaceControl = useRevealCurrentControl()
+  const conversationControl = useConversationRevealCurrentControl()
+  const control =
+    conversationsOpen && activeView === 'terminal' ? conversationControl : workspaceControl
   const unavailable = control.reasonText !== null
   const buttonRef = React.useRef<HTMLButtonElement | null>(null)
   // Leaving the Workspaces page (or closing the list) from the keyboard removes this button while it has focus;

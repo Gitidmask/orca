@@ -31,6 +31,7 @@ const SETTINGS_NAV_TARGETS = [
   'terminal',
   'quick-commands',
   'notifications',
+  'personalization',
   'computer-use',
   'developer-permissions',
   'privacy',

@@ -70,6 +70,10 @@ export function normalizeNotificationSettings(value: unknown): NotificationSetti
       candidate.notifyHiddenWorkspaces,
       defaults.notifyHiddenWorkspaces
     ),
+    openConversationsOnClick: booleanOr(
+      candidate.openConversationsOnClick,
+      defaults.openConversationsOnClick ?? false
+    ),
     dockUnreadBadge: booleanOr(candidate.dockUnreadBadge, defaults.dockUnreadBadge)
   }
 }
@@ -109,8 +113,10 @@ export function persistedNotificationSettingsRepaired(
   return Object.entries(normalized).some(
     ([key, normalizedValue]) =>
       // Why: a missing Dock flag reads as off; writing it alone is not worth an upgrade-time profile save.
-      !(key === 'dockUnreadBadge' && raw[key] === undefined) &&
-      !sameNotificationSettingValue(raw[key], normalizedValue)
+      !(
+        (key === 'dockUnreadBadge' || key === 'openConversationsOnClick') &&
+        raw[key] === undefined
+      ) && !sameNotificationSettingValue(raw[key], normalizedValue)
   )
 }
 

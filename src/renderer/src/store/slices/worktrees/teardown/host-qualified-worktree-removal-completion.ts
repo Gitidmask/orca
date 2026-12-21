@@ -19,6 +19,7 @@ import { preservedBranchCleanupKey } from '../../../../../../shared/git/branches
 import { preservedBranchRuntimeTargetByCleanupKey } from './preserved-branch-cleanup-target'
 import { worktreeHostMatchOptions, worktreeMatchesHost } from '../listing/worktree-host-ownership'
 import { dropConfirmedHostRow } from './host-qualified-worktree-row-removal'
+import { deleteConversationsForRemovedWorkspace } from '@/components/sidebar/conversations/conversation-workspace-removal'
 
 type PreservedBranchWorktree = Pick<Worktree, 'displayName' | 'isMainWorktree'> | undefined
 type RemoveWorktreeSliceResult = Awaited<ReturnType<WorktreeSlice['removeWorktree']>>
@@ -105,6 +106,11 @@ export async function completeSameIdHostScopedRemoval(args: {
   if (!args.rowAlreadyDropped) {
     dropConfirmedHostRow(set, worktreeId, requiredExecutionHostId)
   }
+  await deleteConversationsForRemovedWorkspace({
+    profile: get().activeOrcaProfileId ?? null,
+    workspaceId: worktreeId,
+    executionHostId: requiredExecutionHostId
+  })
   const preservedBranch = removalResult?.preservedBranch
   if (!preservedBranch) {
     return { ok: true as const }

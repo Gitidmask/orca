@@ -39,6 +39,8 @@ export type NotificationSettings = {
   mutedNotificationSourceIds: NotificationSourceId[]
   /** Off silences every notification from a workspace the sidebar's Filters switches hide. Local only. */
   notifyHiddenWorkspaces: boolean
+  /** Desktop notification clicks open the global Conversations panel instead of the workspace. Local only. */
+  openConversationsOnClick?: boolean
   /** macOS Dock unread-workspace count. Local only. */
   dockUnreadBadge: boolean
 }

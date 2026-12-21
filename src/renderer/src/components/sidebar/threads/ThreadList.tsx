@@ -15,6 +15,7 @@ export function ThreadList({
   doneThreads,
   closed,
   selectedKey,
+  revealRequest,
   renderRow,
   listRef
 }: {
@@ -22,6 +23,7 @@ export function ThreadList({
   doneThreads: readonly SidebarThread[]
   closed?: { threads: readonly SidebarThread[]; doneThreads: readonly SidebarThread[] }
   selectedKey?: string
+  revealRequest?: number
   renderRow: (thread: SidebarThread) => ReactNode
   listRef?: Ref<HTMLDivElement>
 }) {
@@ -29,9 +31,19 @@ export function ThreadList({
   const ref = useComposedRefs(setScroller, listRef)
   const active = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
+  const [previousRevealRequest, setPreviousRevealRequest] = useState(revealRequest)
   const savedTop = useRef<number | null>(null)
+  const handledReveal = useRef<number | undefined>(revealRequest)
   const count = doneThreads.length + (closed?.doneThreads.length ?? 0)
   const hasDone = count > 0
+  const selectedInOpen =
+    selectedKey !== undefined &&
+    (threads.some((thread) => thread.paneKey === selectedKey) ||
+      Boolean(closed?.threads.some((thread) => thread.paneKey === selectedKey)))
+  const selectedInDone =
+    selectedKey !== undefined &&
+    (doneThreads.some((thread) => thread.paneKey === selectedKey) ||
+      Boolean(closed?.doneThreads.some((thread) => thread.paneKey === selectedKey)))
   const openOrder = useThreadOrder(threads, closed?.threads)
   const doneOrder = useThreadOrder(
     expanded ? doneThreads : [],
@@ -39,6 +51,12 @@ export function ThreadList({
   )
   if (!hasDone && expanded) {
     setExpanded(false)
+  }
+  if (revealRequest !== previousRevealRequest) {
+    setPreviousRevealRequest(revealRequest)
+    if (selectedInDone && hasDone && !expanded) {
+      setExpanded(true)
+    }
   }
   useLayoutEffect(() => {
     if (!scroller || !active.current) {
@@ -51,6 +69,22 @@ export function ThreadList({
       savedTop.current = null
     }
   }, [expanded, hasDone, scroller])
+  useLayoutEffect(() => {
+    if (revealRequest === undefined || revealRequest === handledReveal.current) {
+      return
+    }
+    if (selectedKey === undefined || (!selectedInOpen && !selectedInDone)) {
+      handledReveal.current = revealRequest
+      return
+    }
+    if (!scroller || (selectedInDone && !expanded)) {
+      return
+    }
+    handledReveal.current = revealRequest
+    scroller
+      .querySelector<HTMLElement>('[data-current]')
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [expanded, revealRequest, scroller, selectedInDone, selectedInOpen, selectedKey])
 
   const list = ({ rows, current }: ReturnType<typeof useThreadOrder>, done = false) => (
     <VirtualizedList
