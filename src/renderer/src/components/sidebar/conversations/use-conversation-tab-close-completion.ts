@@ -7,7 +7,10 @@ import type { ConversationHistory } from './use-conversation-history-source'
 export function useConversationTabCloseCompletion(history: ConversationHistory): void {
   const profile = useAppStoreKey('activeOrcaProfileId')
   const historyRef = useRef(history)
-  historyRef.current = history
+
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
 
   useEffect(
     () =>

@@ -15,8 +15,11 @@ type PendingWorkspaceRemoval = {
 export function useConversationWorkspaceRemoval(history: ConversationHistory): void {
   const profile = useAppStoreKey('activeOrcaProfileId')
   const historyRef = useRef(history)
-  historyRef.current = history
   const pending = useRef<PendingWorkspaceRemoval[]>([])
+
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
 
   useEffect(() => {
     const pendingRemovals = pending.current

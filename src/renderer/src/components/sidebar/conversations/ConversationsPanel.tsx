@@ -54,7 +54,6 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const { history, storeData } = useConversationHistory()
   const profile = useAppStoreKey('activeOrcaProfileId')
   const historyRef = useRef(history)
-  historyRef.current = history
   const listRef = useRef<HTMLDivElement>(null)
   const selectedKey = useConversationSelectedKey(history)
   const [revealRequest, setRevealRequest] = useState(0)
@@ -69,6 +68,10 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const confirm = useConfirmationDialog()
   const { deleting, deleteThread } = useDeleteThread(history, reopen)
   const focusAfterMove = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
 
   useEffect(() => {
     const previous = focusAfterMove.current

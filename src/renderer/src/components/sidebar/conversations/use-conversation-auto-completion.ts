@@ -28,13 +28,16 @@ export function useConversationAutoCompletion(history: ConversationHistory): voi
   const thresholdMs = useAppStoreKey('settings', conversationDoneAfterMs)
   const clock = useNow(60_000)
   const historyRef = useRef(history)
-  historyRef.current = history
   const inFlight = useRef(new Set<string>())
   const threads = useMemo(
     () => [...history.threads, ...history.closed.threads],
     [history.threads, history.closed.threads]
   )
   const ready = history.ready
+
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
 
   useEffect(() => {
     const current = historyRef.current
