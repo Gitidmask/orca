@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import {
   ContextMenu,
@@ -28,12 +28,21 @@ export function ThreadMenu({
 }) {
   const t = useTranslate()
   const Icon = done ? RotateCcw : Check
+  const skipMenuFocusRestoreRef = useRef(false)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div>{children}</div>
       </ContextMenuTrigger>
-      <ContextMenuContent>
+      <ContextMenuContent
+        onCloseAutoFocus={(event) => {
+          if (!skipMenuFocusRestoreRef.current) {
+            return
+          }
+          skipMenuFocusRestoreRef.current = false
+          event.preventDefault()
+        }}
+      >
         {onToggle && (
           <ContextMenuItem onSelect={onToggle}>
             <Icon />
@@ -41,7 +50,13 @@ export function ThreadMenu({
           </ContextMenuItem>
         )}
         {onRename && (
-          <ContextMenuItem disabled={disabled} onSelect={onRename}>
+          <ContextMenuItem
+            disabled={disabled}
+            onSelect={() => {
+              skipMenuFocusRestoreRef.current = true
+              onRename()
+            }}
+          >
             <Pencil />
             {t('threads.rename', 'Change Title')}
           </ContextMenuItem>
