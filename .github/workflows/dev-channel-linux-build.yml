@@ -138,8 +138,8 @@ jobs:
             echo "::error::tag '$TAG' does not match version '$VERSION'."
             exit 1
           fi
-          # Require the channel’s prerelease identifier so hourly assets cannot enter adhoc releases.
-          if [[ "$VERSION" != *"-$CHANNEL."* ]]; then
+          # Require the channel’s prerelease identifier (or -self for adhoc) so hourly assets cannot enter adhoc releases.
+          if [[ "$VERSION" != *"-$CHANNEL."* ]] && [[ "$CHANNEL" != adhoc || "$VERSION" != *"-self"* ]]; then
             echo "::error::version '$VERSION' is not a $CHANNEL version."
             exit 1
           fi
