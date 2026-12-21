@@ -68,7 +68,7 @@ concurrency:
 
 jobs:
   build-win:
-    if: github.repository == 'stablyai/orca'
+    if: github.repository == 'stablyai/orca' || inputs.stage_only
     # Use mac workflows’ same environment for cross-repo App secrets.
     environment: adhoc-mac-build
     runs-on: windows-2022
@@ -134,11 +134,11 @@ jobs:
             git -C "$scratch" fetch -q --filter=tree:0 "$REPO_URL" "${refs[@]}"
           fi
           if ! git -C "$scratch" rev-parse --verify --quiet "$REQUESTED_SHA^{commit}" >/dev/null; then
-            echo "::error::Commit $REQUESTED_SHA is not in stablyai/orca."
+            echo "::error::Commit $REQUESTED_SHA is not in $GITHUB_REPOSITORY."
             exit 1
           fi
           if [[ -z "$(git -C "$scratch" for-each-ref --contains "$REQUESTED_SHA" refs/heads refs/tags | head -1)" ]]; then
-            echo "::error::Commit $REQUESTED_SHA is not reachable from any branch or tag of stablyai/orca; refusing to build it."
+            echo "::error::Commit $REQUESTED_SHA is not reachable from any branch or tag of $GITHUB_REPOSITORY; refusing to build it."
             exit 1
           fi
           echo "Vetted $CHANNEL $TAG at $REQUESTED_SHA"

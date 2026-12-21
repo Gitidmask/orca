@@ -1,0 +1,149 @@
+name: Build Windows + Linux Release
+
+# Pushing to any branch builds Windows + Linux packages and publishes them as a GitHub Release.
+# Restrict branches below if only specific branches should build.
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+concurrency:
+  group: build-win-linux-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      title: ${{ steps.version.outputs.title }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compute build version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(node -p "require('./package.json').version.split('-')[0]")"
+          version="${base}-adhoc.${GITHUB_RUN_NUMBER}"
+          tag="v${version}"
+          branch="${GITHUB_REF_NAME//\//-}"
+          echo "version=${version}" >>"$GITHUB_OUTPUT"
+          echo "tag=${tag}" >>"$GITHUB_OUTPUT"
+          echo "title=Windows + Linux build ${tag} (${branch})" >>"$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: prepare
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/dev-channel-win-build.yml
+    secrets: inherit
+    with:
+      channel: adhoc
+      tag: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ github.sha }}
+      version: ${{ needs.prepare.outputs.version }}
+      stage_only: true
+      orcad_template: false
+
+  build-linux:
+    needs: prepare
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/dev-channel-linux-build.yml
+    secrets: inherit
+    with:
+      channel: adhoc
+      tag: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ github.sha }}
+      version: ${{ needs.prepare.outputs.version }}
+      stage_only: true
+      orcad_template: false
+
+  publish-release:
+    needs: [prepare, build-windows, build-linux]
+    if: >-
+      !cancelled() &&
+      needs.build-windows.result == 'success' &&
+      needs.build-linux.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dev-channel-windows-${{ needs.prepare.outputs.tag }}
+          path: release/windows
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dev-channel-linux-*-${{ needs.prepare.outputs.tag }}
+          merge-multiple: true
+          path: release/linux
+
+      - name: Validate release artifacts
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          for required in latest.yml orca-windows-setup.exe orca-windows-setup.exe.blockmap; do
+            if [[ ! -s "release/windows/$required" ]]; then
+              echo "::error::Missing Windows artifact: $required"
+              exit 1
+            fi
+          done
+          for required in \
+            latest-linux.yml \
+            orca-linux.AppImage \
+            "orca-ide_${VERSION}_amd64.deb" \
+            "orca-ide-${VERSION}.x86_64.rpm" \
+            latest-linux-arm64.yml \
+            orca-linux-arm64.AppImage \
+            "orca-ide_${VERSION}_arm64.deb" \
+            "orca-ide-${VERSION}.aarch64.rpm"; do
+            if [[ ! -s "release/linux/$required" ]]; then
+              echo "::error::Missing Linux artifact: $required"
+              exit 1
+            fi
+          done
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          notes="$(printf '%s\n' \
+            "Windows + Linux build from branch ${BRANCH} at commit ${SHA} (version ${VERSION})." \
+            "" \
+            "Workflow run: ${RUN_URL}" \
+            "" \
+            "Windows installer is unsigned (SmartScreen may warn). Linux packages include AppImage, deb, and rpm for x64 and arm64.")"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$SHA" \
+              --title "$TITLE" \
+              --notes "$notes"
+          fi
+          gh release upload "$TAG" release/windows/* release/linux/* --repo "$GITHUB_REPOSITORY" --clobber
