@@ -123,11 +123,13 @@ export type RuntimeApi = {
       name: string
       pairingCode: string
       allowLoopback?: boolean
+      proxyUrl?: string
     }) => Promise<VerifyAndAddRuntimeEnvironmentResult>
     /** Replaces a revoked pairing in place; refuses a link for a different server. */
     repairFromPairingCode: (args: {
       selector: string
       pairingCode: string
+      proxyUrl?: string
     }) => Promise<VerifyAndAddRuntimeEnvironmentResult>
     /** Names the paired server hosting the agent of a teammate view this window opens. */
     bindTeammateView: (args: { view: string; environmentId: string }) => Promise<void>

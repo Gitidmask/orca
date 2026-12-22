@@ -2964,6 +2964,14 @@
         "unsupportedVersion": "此访问链接使用了不受支持的版本。请在两台设备上更新 Orca 后生成新链接。",
         "incompatiblePayload": "此访问链接无效或与当前版本的 Orca 不兼容。请在另一台主机上生成新链接。"
       },
+      "remoteRuntimeProxyCopy": {
+        "tooLong": "代理 URL 过长。",
+        "invalid": "请输入有效的代理 URL。",
+        "unsupportedProtocol": "请使用 HTTP、HTTPS 或 SOCKS5 代理 URL。",
+        "missingHost": "代理 URL 必须包含主机名。",
+        "invalidPort": "请输入有效的代理端口。",
+        "credentialsTooLong": "代理用户名或密码过长。"
+      },
       "ensure": {
         "simulator": {
           "tab": {
@@ -14378,6 +14386,9 @@
           "addServerWithTunnel": "通过隧道添加",
           "addServer": "添加服务器",
           "nameLabel": "名称",
+          "proxyLabel": "代理（可选）",
+          "proxyPlaceholder": "http://127.0.0.1:7890",
+          "proxyHelp": "只有该服务器的直连连接使用此代理。支持 HTTP、HTTPS 和 SOCKS5。",
           "optional": "（可选）",
           "headlessHelpPrefix": "在无窗口模式下运行 Orca？请在那台电脑上运行"
         },
@@ -14999,7 +15010,10 @@
           "success": "已与 {{name}} 重新配对",
           "failed": "重新配对失败",
           "descriptionShareComputer": "{{name}} 不再接受此电脑，请在 {{name}} 上打开 设置 → 远程 Orca 服务器 → 共享此电脑，为另一个 Orca 创建链接，然后粘贴到这里",
-          "accessLinkHelp": "在没有屏幕的服务器上，在那里运行 `orca pair` 以获取链接。"
+          "accessLinkHelp": "在没有屏幕的服务器上，在那里运行 `orca pair` 以获取链接。",
+          "currentProxy": "当前代理：{{proxy}}",
+          "proxyHelp": "只有该服务器的直连连接使用此代理。留空可保留当前代理。",
+          "removeProxy": "移除代理"
         },
         "usageCredentialHost": {
           "outdated": "请更新 {{host}} 上的 Orca，才能将此密钥保存在那里",
@@ -15113,6 +15127,7 @@
           "hideDetails": "隐藏详细信息",
           "details": "详细信息",
           "address": "地址",
+          "proxy": "代理",
           "route": "路由",
           "protocol": "协议",
           "capabilities": "功能",

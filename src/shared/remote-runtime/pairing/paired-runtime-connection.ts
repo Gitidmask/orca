@@ -12,6 +12,7 @@ export type PairedRuntimeConnection = {
   /** A pairing's device token, or a device key (a shared agent's host, signed in by key alone). */
   credential: PairedE2EEAuthCredential | PairedE2EEDeviceKeyCredential
   pairedDeviceId?: string
+  proxyUrl?: string
 }
 
 type OfferConnectionFields = Pick<
@@ -21,13 +22,15 @@ type OfferConnectionFields = Pick<
   Partial<Pick<PairingOffer, 'v' | 'scope'>>
 
 export function pairedRuntimeConnectionFromOffer(
-  offer: OfferConnectionFields
+  offer: OfferConnectionFields,
+  proxyUrl?: string
 ): PairedRuntimeConnection {
   return {
     endpoint: offer.endpoint,
     hostPublicKeyB64: offer.publicKeyB64,
     credential: { kind: 'token', deviceToken: offer.deviceToken },
-    ...(offer.pairedDeviceId ? { pairedDeviceId: offer.pairedDeviceId } : {})
+    ...(offer.pairedDeviceId ? { pairedDeviceId: offer.pairedDeviceId } : {}),
+    ...(proxyUrl ? { proxyUrl } : {})
   }
 }
 

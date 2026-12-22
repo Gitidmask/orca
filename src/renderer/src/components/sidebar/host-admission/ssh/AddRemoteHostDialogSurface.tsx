@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { EMPTY_FORM, type EditingTarget } from '../../../ssh-host-form/ssh-target-draft'
 import type { SshConfigHostSummary } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import { parseHostAccessLink } from '../../../../../../shared/remote-runtime/pairing/remote-pairing-address'
+import { normalizeRemoteRuntimeProxyUrl } from '../../../../../../shared/remote-runtime/proxy/remote-runtime-proxy-url'
 import { translateRemotePairingFailureDescription } from '@/lib/remote-pairing/remote-pairing-copy'
 import { AddRemoteHostSshConfigPicker } from './AddRemoteHostSshConfigPicker'
 import { AddRemoteHostSshFormPanel } from './AddRemoteHostSshFormPanel'
@@ -60,15 +62,21 @@ export function AddRemoteHostDialog({
   const [serverName, setServerName] = useState('')
   const [pairingCode, setPairingCode] = useState('')
   const [allowLoopback, setAllowLoopback] = useState(false)
+  const [proxyUrl, setProxyUrl] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const configSearchGeneration = useRef(0)
   const configSearchQuery = useRef('')
   const configResolveGeneration = useRef(0)
   const parsedServerLink = useMemo(() => parseHostAccessLink(pairingCode), [pairingCode])
+  const tunnelMode =
+    parsedServerLink.ok && parsedServerLink.value.endpointKind === 'loopback' && allowLoopback
+  const showProxy = !isWebClientLocation() && !tunnelMode
+  const proxyValidation = normalizeRemoteRuntimeProxyUrl(proxyUrl)
   const serverFormCanSubmit =
     serverName.trim() !== '' &&
     parsedServerLink.ok &&
-    (parsedServerLink.value.endpointKind !== 'loopback' || allowLoopback)
+    (parsedServerLink.value.endpointKind !== 'loopback' || allowLoopback) &&
+    (!showProxy || proxyValidation.ok)
   const setSshTargetsMetadata = appStoreActions.setSshTargetsMetadata
   const recordSshRepoReadoptions = appStoreActions.recordSshRepoReadoptions
   const setRuntimeEnvironments = appStoreActions.setRuntimeEnvironments
@@ -99,6 +107,7 @@ export function AddRemoteHostDialog({
     setServerName('')
     setPairingCode('')
     setAllowLoopback(false)
+    setProxyUrl('')
   }
 
   const close = () => {
@@ -242,6 +251,14 @@ export function AddRemoteHostDialog({
     if (!serverFormCanSubmit || !parsedServerLink.ok) {
       return
     }
+    let proxyForRequest: string | undefined
+    if (showProxy) {
+      const proxy = normalizeRemoteRuntimeProxyUrl(proxyUrl)
+      if (!proxy.ok) {
+        return
+      }
+      proxyForRequest = proxy.value || undefined
+    }
     setIsSaving(true)
     await runWithFinally(
       async () => {
@@ -249,7 +266,8 @@ export function AddRemoteHostDialog({
           const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
             name: trimmedName,
             pairingCode: trimmedPairingCode,
-            allowLoopback
+            allowLoopback,
+            ...(proxyForRequest ? { proxyUrl: proxyForRequest } : {})
           })
           if (!result.ok) {
             toast.error(
@@ -358,6 +376,8 @@ export function AddRemoteHostDialog({
             pairingCode={pairingCode}
             parsedLink={parsedServerLink}
             allowLoopback={allowLoopback}
+            proxyUrl={proxyUrl}
+            showProxy={showProxy}
             disabled={busy}
             canSubmit={serverFormCanSubmit}
             onNameChange={setServerName}
@@ -366,6 +386,7 @@ export function AddRemoteHostDialog({
               setAllowLoopback(false)
             }}
             onAllowLoopbackChange={setAllowLoopback}
+            onProxyUrlChange={setProxyUrl}
             onSubmit={() => void saveRemoteServer()}
             onCancel={close}
           />

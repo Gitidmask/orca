@@ -1,6 +1,8 @@
 import { Loader2, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { parseHostAccessLink } from '../../../../shared/remote-runtime/pairing/remote-pairing-address'
+import { normalizeRemoteRuntimeProxyUrl } from '../../../../shared/remote-runtime/proxy/remote-runtime-proxy-url'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
@@ -12,6 +14,7 @@ import {
   translateRemotePairingEndpointKind
 } from '@/lib/remote-pairing/remote-pairing-copy'
 import { defaultServerNameForAccessLink } from '../../../../shared/remote-runtime/host-catalog/runtime-host-default-name'
+import { translateRemoteRuntimeProxyFailure } from '@/lib/remote-pairing/remote-runtime-proxy-copy'
 import {
   RuntimeHostAccessFailureAlert,
   type RuntimeHostAccessFailure
@@ -32,7 +35,7 @@ type RuntimeHostAccessFormProps = {
   onNameChange: (value: string) => void
   onAccessLinkChange: (value: string) => void
   onCancel: () => void
-  onSubmit: (allowLoopback: boolean) => void
+  onSubmit: (allowLoopback: boolean, proxyUrl?: string) => void
 }
 
 export function RuntimeHostAccessForm({
@@ -48,9 +51,13 @@ export function RuntimeHostAccessForm({
 }: RuntimeHostAccessFormProps): React.JSX.Element {
   const t = useTranslate()
   const [allowLoopback, setAllowLoopback] = useState(false)
+  const [proxyUrl, setProxyUrl] = useState('')
   const parsed = useMemo(() => parseHostAccessLink(accessLink), [accessLink])
   const tunnelOverrideEnabled =
     allowLoopback && parsed.ok && parsed.value.endpointKind === 'loopback'
+  const showProxy = !isWebClientLocation() && !tunnelOverrideEnabled
+  const proxyValidation = normalizeRemoteRuntimeProxyUrl(proxyUrl)
+  const proxyInvalid = showProxy && proxyUrl.trim() !== '' && !proxyValidation.ok
   const loopbackBlocked =
     parsed.ok && parsed.value.endpointKind === 'loopback' && !tunnelOverrideEnabled
   const [attempted, setAttempted] = useState(false)
@@ -71,9 +78,17 @@ export function RuntimeHostAccessForm({
       onSubmit={(event) => {
         event.preventDefault()
         setAttempted(true)
-        if (canSubmit) {
-          onSubmit(tunnelOverrideEnabled)
+        if (!canSubmit) {
+          return
         }
+        let proxyValue: string | undefined
+        if (showProxy) {
+          if (!proxyValidation.ok) {
+            return
+          }
+          proxyValue = proxyValidation.value || undefined
+        }
+        onSubmit(tunnelOverrideEnabled, proxyValue)
       }}
     >
       <div className="space-y-2">
@@ -197,6 +212,40 @@ export function RuntimeHostAccessForm({
           }
         />
       </div>
+
+      {showProxy ? (
+        <div className="space-y-2">
+          <Label htmlFor="runtime-server-proxy">
+            {t('auto.components.settings.RuntimeHostAccessForm.proxyLabel', 'Proxy (optional)')}
+          </Label>
+          <Input
+            id="runtime-server-proxy"
+            value={proxyUrl}
+            disabled={busy}
+            aria-invalid={attempted && proxyInvalid}
+            aria-describedby={
+              attempted && proxyInvalid ? 'runtime-server-proxy-error' : 'runtime-server-proxy-help'
+            }
+            onChange={(event) => setProxyUrl(event.target.value)}
+            placeholder={t(
+              'auto.components.settings.RuntimeHostAccessForm.proxyPlaceholder',
+              'http://127.0.0.1:7890'
+            )}
+            className="min-w-0 font-mono"
+          />
+          <p id="runtime-server-proxy-help" className="text-xs text-muted-foreground">
+            {t(
+              'auto.components.settings.RuntimeHostAccessForm.proxyHelp',
+              'Only this server’s direct connection uses this proxy. Supports HTTP, HTTPS, and SOCKS5.'
+            )}
+          </p>
+          {attempted && proxyInvalid && !proxyValidation.ok ? (
+            <p id="runtime-server-proxy-error" role="alert" className="text-xs text-destructive">
+              {translateRemoteRuntimeProxyFailure(proxyValidation.code, t)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {failure ? (
         <RuntimeHostAccessFailureAlert

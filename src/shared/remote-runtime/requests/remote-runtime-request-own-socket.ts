@@ -36,6 +36,7 @@ import type {
 } from '../rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../session-graph/runtime-session-contracts'
 import { isSafeTimerDelayMs, MAX_TIMER_DELAY_MS } from '../../concurrency/timer-delay'
+import { createRemoteRuntimeWebSocket } from './remote-runtime-websocket-dial'
 
 /** One call on a socket of its own: dial, E2EE, auth, the call, close. */
 export async function sendRemoteRuntimeRequestOnOwnSocket<TResult>(
@@ -152,11 +153,7 @@ export async function sendRemoteRuntimeRequestOnOwnSocket<TResult>(
         } catch {
           // ignore best-effort close
         }
-        if (result.ok === false) {
-          reject(result.error)
-        } else {
-          resolve(result.response)
-        }
+        void (result.ok ? resolve(result.response) : reject(result.error))
       }
 
       const finishError = (error: Error): void => finish({ ok: false, error })
@@ -234,11 +231,14 @@ export async function sendRemoteRuntimeRequestOnOwnSocket<TResult>(
           return
         }
         try {
-          ws = new WebSocket(
-            connection.endpoint,
+          ws = createRemoteRuntimeWebSocket(
+            connection,
             remoteRuntimeConnectOptions({ maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES })
           )
         } catch (error) {
+          if (error instanceof RemoteRuntimeClientError) {
+            return finishError(error)
+          }
           const message = error instanceof Error ? error.message : String(error)
           return finishError(
             new RemoteRuntimeClientError('invalid_argument', `Invalid remote endpoint: ${message}`)

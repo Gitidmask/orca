@@ -52,7 +52,7 @@ export function remoteRuntimeOneLinkLocallyDisabled(): boolean {
 }
 
 function linkKey(connection: PairedRuntimeConnection): string {
-  return `${connection.endpoint}\n${connection.hostPublicKeyB64}\n${pairedRuntimeConnectionViewIdentity(connection)}`
+  return `${connection.endpoint}\n${connection.hostPublicKeyB64}\n${pairedRuntimeConnectionViewIdentity(connection)}\n${connection.proxyUrl ?? ''}`
 }
 
 export function setRemoteRuntimeOneLink(

@@ -12,6 +12,8 @@ import {
   translateRemotePairingEndpointKind
 } from '@/lib/remote-pairing/remote-pairing-copy'
 import type { ParseHostAccessLinkResult } from '../../../../../../shared/remote-runtime/pairing/remote-pairing-address'
+import { normalizeRemoteRuntimeProxyUrl } from '../../../../../../shared/remote-runtime/proxy/remote-runtime-proxy-url'
+import { translateRemoteRuntimeProxyFailure } from '@/lib/remote-pairing/remote-runtime-proxy-copy'
 import {
   applyParsedSshHostInput,
   type EditingTarget
@@ -194,7 +196,10 @@ export function RemoteServerFields({
   onPairingCodeChange,
   allowLoopback,
   onAllowLoopbackChange,
-  onSubmit
+  onSubmit,
+  proxyUrl = '',
+  onProxyUrlChange,
+  showProxy = false
 }: {
   name: string
   attempted: boolean
@@ -206,10 +211,18 @@ export function RemoteServerFields({
   allowLoopback: boolean
   onAllowLoopbackChange: (value: boolean) => void
   onSubmit: () => void
+  proxyUrl?: string
+  onProxyUrlChange?: (value: string) => void
+  showProxy?: boolean
 }) {
   const t = useTranslate()
+  const [proxyAttempted, setProxyAttempted] = useState(false)
   const nameError = useFieldError(attempted && !name.trim())
   const inputError = (attempted || pairingCode.trim() !== '') && !parsedLink.ok
+  const proxyValidation = normalizeRemoteRuntimeProxyUrl(proxyUrl)
+  const proxyFailure =
+    showProxy && proxyUrl.trim() !== '' && !proxyValidation.ok ? proxyValidation : null
+  const proxyErrorVisible = (attempted || proxyAttempted) && proxyFailure !== null
   const loopbackBlocked =
     parsedLink.ok && parsedLink.value.endpointKind === 'loopback' && !allowLoopback
   const pairingCodeDescriptionId = inputError
@@ -222,6 +235,10 @@ export function RemoteServerFields({
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
+        setProxyAttempted(true)
+        if (showProxy && !proxyValidation.ok) {
+          return
+        }
         onSubmit()
       }}
     >
@@ -303,6 +320,39 @@ export function RemoteServerFields({
                 </span>
               </span>
             </label>
+          ) : null}
+        </div>
+      ) : null}
+      {showProxy ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="add-server-proxy">
+            {t('auto.components.settings.RuntimeHostAccessForm.proxyLabel', 'Proxy (optional)')}
+          </Label>
+          <Input
+            id="add-server-proxy"
+            value={proxyUrl}
+            disabled={disabled}
+            aria-invalid={proxyErrorVisible}
+            aria-describedby={
+              proxyErrorVisible ? 'add-server-proxy-error' : 'add-server-proxy-help'
+            }
+            onChange={(event) => onProxyUrlChange?.(event.target.value)}
+            placeholder={t(
+              'auto.components.settings.RuntimeHostAccessForm.proxyPlaceholder',
+              'http://127.0.0.1:7890'
+            )}
+            className="font-mono"
+          />
+          <p id="add-server-proxy-help" className="text-xs text-muted-foreground">
+            {t(
+              'auto.components.settings.RuntimeHostAccessForm.proxyHelp',
+              'Only this server’s direct connection uses this proxy. Supports HTTP, HTTPS, and SOCKS5.'
+            )}
+          </p>
+          {proxyErrorVisible && proxyFailure ? (
+            <p id="add-server-proxy-error" role="alert" className="text-xs text-destructive">
+              {translateRemoteRuntimeProxyFailure(proxyFailure.code, t)}
+            </p>
           ) : null}
         </div>
       ) : null}

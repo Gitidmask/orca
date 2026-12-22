@@ -23,6 +23,7 @@ function randomHexToken(): string {
  */
 export async function exchangeRemotePairingTicket<TSaved>(args: {
   offer: PairingOffer
+  proxyUrl?: string
   hostCapabilities: readonly string[] | undefined
   saveExchanged: (deviceToken: string) => Promise<TSaved>
   send?: typeof sendRemoteRuntimeRequestOnSocket
@@ -36,7 +37,7 @@ export async function exchangeRemotePairingTicket<TSaved>(args: {
   let saved: TSaved
   try {
     const response = await send(
-      pairedRuntimeConnectionFromOffer(args.offer),
+      pairedRuntimeConnectionFromOffer(args.offer, args.proxyUrl),
       EXCHANGE_PAIRING_TICKET_METHOD,
       { deviceToken },
       args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,
@@ -58,7 +59,7 @@ export async function exchangeRemotePairingTicket<TSaved>(args: {
   // client's first later use would not know the new token. The host already stored it, so a
   // failure here still leaves the new token working.
   await send(
-    pairedRuntimeConnectionFromOffer({ ...args.offer, deviceToken }),
+    pairedRuntimeConnectionFromOffer({ ...args.offer, deviceToken }, args.proxyUrl),
     'status.get',
     undefined,
     args.timeoutMs ?? EXCHANGE_TIMEOUT_MS,

@@ -1443,7 +1443,7 @@
 4 src/shared/remote-runtime/host-store/runtime-environment-store-command.ts
 2 src/shared/remote-runtime/host-store/runtime-environment-store-file.ts
 6 src/shared/remote-runtime/host-store/runtime-environment-store-observation.ts
-9 src/shared/remote-runtime/host-store/runtime-environment-store-operations.ts
+8 src/shared/remote-runtime/host-store/runtime-environment-store-operations.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-store-read-cache.ts
 2 src/shared/remote-runtime/host-store/runtime-environment-store-records.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-store-worker-entry.ts

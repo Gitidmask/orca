@@ -15,6 +15,7 @@ import { getRemoteServerManualUpdateHelp } from '../updates/RemoteServerUpdateSt
 
 type RuntimeServerRowDetailsProps = {
   endpoint: string | null
+  proxyUrl?: string | null
   details: RuntimeHostDetails | undefined
   remoteUpdate: RemoteServerUpdateEntry | undefined
   /** The raw error, shown as-is for copying; the lead sentence explains it. */
@@ -39,6 +40,7 @@ function endpointKind(
 
 export function RuntimeServerRowDetails({
   endpoint,
+  proxyUrl,
   details,
   remoteUpdate,
   problem,
@@ -97,6 +99,12 @@ export function RuntimeServerRowDetails({
           {endpoint ??
             t('auto.components.settings.RuntimeEnvironmentsPane.6ef71985da', 'No endpoint')}
         </dd>
+        {proxyUrl ? (
+          <>
+            <dt>{t('auto.components.settings.serverList.proxy', 'Proxy')}</dt>
+            <dd className="truncate font-mono text-foreground">{proxyUrl}</dd>
+          </>
+        ) : null}
         {sshRoute ? (
           <>
             <dt>{t('auto.components.settings.serverList.route', 'Route')}</dt>

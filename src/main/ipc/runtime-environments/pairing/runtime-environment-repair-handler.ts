@@ -18,7 +18,7 @@ export function registerRuntimeEnvironmentRepairHandler(
     'runtimeEnvironments:repairFromPairingCode',
     async (
       _event,
-      args: { selector: string; pairingCode: string }
+      args: { selector: string; pairingCode: string; proxyUrl?: string }
     ): Promise<VerifyAndAddRuntimeEnvironmentResult> => {
       const result = await verifyAndRepairRuntimeEnvironmentFromPairingCode(getUserDataPath(), args)
       if (result.ok) {

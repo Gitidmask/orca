@@ -279,7 +279,7 @@ export function RuntimeEnvironmentsPane({
         }}
         onClose={closeAddServerForm}
         onCloseAutoFocus={restoreAddFocus}
-        onSubmit={(allowLoopback) => void addEnvironment(allowLoopback)}
+        onSubmit={(allowLoopback, proxyUrl) => void addEnvironment(allowLoopback, proxyUrl)}
       />
 
       {managedCatalog.api ? (

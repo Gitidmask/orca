@@ -11,6 +11,8 @@ import { isProfileRuntimePublicKey } from './runtime-e2ee-keypair-file'
 import {
   createEnvironmentFromPairingOffer,
   getPreferredPairingOffer,
+  KnownRuntimeEnvironmentSchema,
+  PersistedRuntimeEnvironmentSchema,
   type KnownRuntimeEnvironment,
   preferredEndpoint,
   type RuntimeEnvironmentSource
@@ -39,6 +41,12 @@ import {
   isInstallationClearOnly,
   LAST_USED_PERSIST_INTERVAL_MS
 } from './runtime-environment-used-throttle'
+import {
+  replaceEnvironmentPairing,
+  validateRequestedProxyUrl
+} from './runtime-environment-pairing-replace'
+
+export { replaceEnvironmentPairing }
 
 export function listEnvironments(
   userDataPath: string,
@@ -50,6 +58,7 @@ export function listEnvironments(
 export type AddEnvironmentArgs = {
   name: string
   pairingCode: string
+  proxyUrl?: string
   now?: number
   source?: RuntimeEnvironmentSource
   connectionDependency?: 'ssh-tunnel'
@@ -86,6 +95,7 @@ function saveEnvironmentFromPairingCode(
   refreshSameServer: boolean
 ): AddEnvironmentOutcome {
   const offer = parseRemotePairingCode(userDataPath, args.pairingCode)
+  const requestedProxyUrl = validateRequestedProxyUrl(args.proxyUrl)
   const now = args.now ?? Date.now()
   const store = readPersistedEnvironmentStore(userDataPath, { recoverBlankStore: true })
   const samePersisted = findEnvironmentWithHostKey(store.environments, offer.publicKeyB64)
@@ -103,6 +113,7 @@ function saveEnvironmentFromPairingCode(
       now,
       runtimeId: args.runtimeId,
       hostPlatform: args.hostPlatform,
+      proxyUrl: requestedProxyUrl,
       // A caller that can't tell (the CLI) keeps a tunnel pairing's dependency while the code stays loopback.
       connectionDependency: args.connectionDependency ?? samePaired.connectionDependency
     })
@@ -112,22 +123,32 @@ function saveEnvironmentFromPairingCode(
   if (existing) {
     throw remoteServerPairingStoreError('nameTaken', { name: existing.name })
   }
-  const environment = createEnvironmentFromPairingOffer({
-    id: randomUUID(),
-    name: args.name,
-    now,
-    offer,
-    runtimeId: null,
-    hostPlatform: args.hostPlatform,
-    ...(args.source ? { source: args.source } : {}),
-    ...getPairingConnectionDependency(args.connectionDependency, offer)
+  const proxyUrl = requestedProxyUrl || undefined
+  const environment = KnownRuntimeEnvironmentSchema.parse({
+    ...createEnvironmentFromPairingOffer({
+      id: randomUUID(),
+      name: args.name,
+      now,
+      offer,
+      runtimeId: null,
+      hostPlatform: args.hostPlatform,
+      ...(args.source ? { source: args.source } : {}),
+      ...getPairingConnectionDependency(args.connectionDependency, offer)
+    }),
+    ...(proxyUrl ? { proxyUrl } : {})
   })
+  const persistedEnvironment = PersistedRuntimeEnvironmentSchema.parse(environment)
   const next = {
     version: 1 as const,
     environments: [
       ...store.environments.filter((entry) => entry.id !== environment.id),
-      environment
+      persistedEnvironment
     ].sort((a, b) => a.name.localeCompare(b.name))
+  }
+  if (proxyUrl) {
+    writeRuntimeEnvironmentSidecarEntry(userDataPath, next.environments, persistedEnvironment, {
+      proxyUrl
+    })
   }
   writeEnvironmentStore(userDataPath, next)
   return { environment, updatedExisting: false }
@@ -162,6 +183,7 @@ export function updateEnvironmentFromPairingCode(
   selector: string,
   args: {
     pairingCode: string
+    proxyUrl?: string
     now?: number
     runtimeId?: string
     hostPlatform?: NodeJS.Platform
@@ -176,60 +198,9 @@ export function updateEnvironmentFromPairingCode(
     runtimeId: args.runtimeId,
     hostPlatform: args.hostPlatform,
     connectionDependency: current.connectionDependency,
+    proxyUrl: args.proxyUrl,
     expectedPairingRevision: args.expectedPairingRevision
   })
-}
-
-/** Swaps a saved server's pairing in place, keeping its id, name and history. */
-export function replaceEnvironmentPairing(
-  userDataPath: string,
-  selector: string,
-  offer: PairingOffer,
-  args: {
-    now: number
-    runtimeId?: string
-    hostPlatform?: NodeJS.Platform
-    connectionDependency?: 'ssh-tunnel'
-    expectedPairingRevision?: number
-  }
-): KnownRuntimeEnvironment {
-  const store = readPersistedEnvironmentStore(userDataPath)
-  const existing = resolveEnvironmentFromStore(store, selector)
-  const previousPairingRevision = existing.pairingRevision ?? existing.createdAt
-  if (
-    args.expectedPairingRevision !== undefined &&
-    previousPairingRevision !== args.expectedPairingRevision
-  ) {
-    throw new RuntimeEnvironmentStoreError(
-      'invalid_argument',
-      'Environment pairing changed before the update could be saved.'
-    )
-  }
-  const environment = createEnvironmentFromPairingOffer({
-    id: existing.id,
-    name: existing.name,
-    now: existing.createdAt,
-    offer,
-    runtimeId: args.runtimeId ?? existing.runtimeId,
-    hostPlatform:
-      args.hostPlatform ?? findEnvironmentWithHostKey([existing], offer.publicKeyB64)?.hostPlatform,
-    ...(existing.source ? { source: existing.source } : {}),
-    ...getPairingConnectionDependency(args.connectionDependency, offer)
-  })
-  const next = {
-    ...environment,
-    createdAt: existing.createdAt,
-    updatedAt: args.now,
-    pairingRevision: Math.max(args.now, previousPairingRevision + 1),
-    lastUsedAt: existing.lastUsedAt
-  }
-  writeEnvironmentStore(userDataPath, {
-    version: 1,
-    environments: store.environments
-      .map((entry) => (entry.id === existing.id ? next : entry))
-      .sort((a, b) => a.name.localeCompare(b.name))
-  })
-  return next
 }
 
 export function resolveEnvironment(

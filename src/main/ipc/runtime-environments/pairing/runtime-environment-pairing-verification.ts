@@ -1,6 +1,7 @@
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {
   addOrUpdateEnvironmentFromPairingCode,
+  listEnvironments,
   resolveEnvironment,
   updateEnvironmentFromPairingCode
 } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
@@ -19,20 +20,24 @@ import { exchangeSavedEnvironmentPairing } from '../../../../shared/remote-runti
 import { sendRemoteRuntimeRequestOnSocket } from '../../../../shared/remote-runtime/requests/remote-runtime-request-socket'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import {
+  canUseRemoteRuntimeProxy,
   getPreferredPairingOffer,
   isEphemeralVmRuntimeEnvironment,
   redactRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { findEnvironmentWithHostKey } from '../../../../shared/remote-runtime/host-catalog/runtime-environment-host-key-match'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   remoteServerPairingFailureText,
   type RemoteServerPairingFailureCode
 } from '../../../../shared/remote-runtime/pairing/remote-server-pairing-failure-copy'
+import { resolveRemoteRuntimeProxyUpdate } from '../../../../shared/remote-runtime/proxy/remote-runtime-proxy-url'
 
 type VerifyAndAddRuntimeEnvironmentArgs = {
   name: string
   pairingCode: string
   allowLoopback?: boolean
+  proxyUrl?: string
 }
 
 type VerifiedPairingCode = {
@@ -44,7 +49,8 @@ type VerifiedPairingCode = {
 /** Proves a pairing link reaches a compatible host that accepts it, without saving anything. */
 async function verifyPairingCode(
   pairingCode: string,
-  allowLoopback: boolean | undefined
+  allowLoopback: boolean | undefined,
+  proxyUrl?: string
 ): Promise<VerifiedPairingCode | RemotePairingFailure> {
   const parsed = parseHostAccessLink(pairingCode)
   if (!parsed.ok) {
@@ -59,7 +65,7 @@ async function verifyPairingCode(
   }
   try {
     const response = await sendRemoteRuntimeRequestOnSocket<RuntimeStatus>(
-      pairedRuntimeConnectionFromOffer(parsed.value.pairing),
+      pairedRuntimeConnectionFromOffer(parsed.value.pairing, proxyUrl),
       'status.get',
       undefined,
       15_000,
@@ -95,16 +101,38 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   userDataPath: string,
   args: VerifyAndAddRuntimeEnvironmentArgs
 ): Promise<VerifyAndAddRuntimeEnvironmentResult> {
-  const verified = await verifyPairingCode(args.pairingCode, args.allowLoopback)
+  const parsed = parseHostAccessLink(args.pairingCode)
+  if (!parsed.ok) {
+    return { ok: false, kind: 'access-link-invalid', message: parsed.message }
+  }
+  const usesSshTunnel = parsed.value.endpointKind === 'loopback' && args.allowLoopback === true
+  let proxyForVerify: string | undefined
+  let proxyForSave: string | undefined
+  if (usesSshTunnel) {
+    proxyForSave = ''
+  } else {
+    const saved = findEnvironmentWithHostKey(
+      await listEnvironments(userDataPath),
+      parsed.value.pairing.publicKeyB64
+    )
+    const savedProxyUrl = saved && canUseRemoteRuntimeProxy(saved) ? saved.proxyUrl : undefined
+    const proxyUpdate = resolveRemoteRuntimeProxyUpdate(savedProxyUrl, args.proxyUrl)
+    if (!proxyUpdate.ok) {
+      return proxyFailure(proxyUpdate.message)
+    }
+    proxyForVerify = proxyUpdate.value
+    proxyForSave = args.proxyUrl === '' ? '' : proxyUpdate.value
+  }
+  const verified = await verifyPairingCode(args.pairingCode, args.allowLoopback, proxyForVerify)
   if (!verified.ok) {
     return verified
   }
   const { link, runtimeStatus } = verified
-  const usesSshTunnel = link.endpointKind === 'loopback' && args.allowLoopback === true
   let outcome: Awaited<ReturnType<typeof addOrUpdateEnvironmentFromPairingCode>>
   try {
     outcome = await addOrUpdateEnvironmentFromPairingCode(userDataPath, {
       ...args,
+      proxyUrl: proxyForSave,
       // Only a verified key match permits updating an existing server identity.
       runtimeId: runtimeStatus.runtimeId,
       hostPlatform: runtimeStatus.hostPlatform,
@@ -131,17 +159,28 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
 /** Replace pairing only after verifying the saved host key; invalid or foreign links leave it untouched. */
 export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
   userDataPath: string,
-  args: { selector: string; pairingCode: string }
+  args: { selector: string; pairingCode: string; proxyUrl?: string }
 ): Promise<VerifyAndAddRuntimeEnvironmentResult> {
   const existing = await resolveEnvironment(userDataPath, args.selector)
   if (isEphemeralVmRuntimeEnvironment(existing)) {
     return pairingSaveFailure(null, 'repairCloudWorkspace')
   }
+  const usesSshTunnel = existing.connectionDependency === 'ssh-tunnel'
+  const ignoresProxy = usesSshTunnel || existing.orcadDeployment !== undefined
+  let proxyForVerify: string | undefined
+  let proxyForSave: string | undefined
+  if (ignoresProxy) {
+    proxyForSave = ''
+  } else {
+    const proxyUpdate = resolveRemoteRuntimeProxyUpdate(existing.proxyUrl, args.proxyUrl)
+    if (!proxyUpdate.ok) {
+      return proxyFailure(proxyUpdate.message)
+    }
+    proxyForVerify = proxyUpdate.value
+    proxyForSave = args.proxyUrl === '' ? '' : proxyUpdate.value
+  }
   // SSH tunnel pairings legitimately use loopback links.
-  const verified = await verifyPairingCode(
-    args.pairingCode,
-    existing.connectionDependency === 'ssh-tunnel'
-  )
+  const verified = await verifyPairingCode(args.pairingCode, usesSshTunnel, proxyForVerify)
   if (!verified.ok) {
     return verified
   }
@@ -159,7 +198,8 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
       pairingCode: args.pairingCode,
       // The verified same host may have restarted with a new runtimeId.
       runtimeId: verified.runtimeStatus.runtimeId,
-      hostPlatform: verified.runtimeStatus.hostPlatform
+      hostPlatform: verified.runtimeStatus.hostPlatform,
+      proxyUrl: proxyForSave
     })
   } catch (error) {
     return pairingSaveFailure(error, 'repairSaveFailed')
@@ -175,6 +215,10 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
     environment: redactRuntimeEnvironment(environment),
     runtimeStatus: verified.runtimeStatus
   }
+}
+
+function proxyFailure(message: string): RemotePairingFailure {
+  return { ok: false, kind: 'environment-save-failed', message }
 }
 
 /** A store refusal keeps its own message and code; anything else gets the generic save failure. */

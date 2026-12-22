@@ -48,6 +48,7 @@ const SidecarEntrySchema = lazyZodSchema(() =>
     // The managed SSH deployment's tunnel, without a `kind` so older builds read it unchanged.
     // WSL deployments live in wsl-host-deployment-store instead.
     orcadDeployment: RuntimeSshTunnelLinkSchema.optional(),
+    proxyUrl: z.string().optional(),
     // A rollback to a snapshot older than this would discard the migrated catalog.
     orcadMigratedAt: z.string().datetime().optional(),
     // Keeps the overlaid pairing revision monotonic after the access that raised it is removed.
@@ -207,6 +208,7 @@ export function overlayRuntimeEnvironmentSidecar(
       ? { pendingSshAccessOperation: current.pendingSshAccessOperation }
       : {}),
     ...(current.orcadDeployment ? { orcadDeployment: current.orcadDeployment } : {}),
+    ...(current.proxyUrl ? { proxyUrl: current.proxyUrl } : {}),
     ...(current.orcadMigratedAt ? { orcadMigratedAt: current.orcadMigratedAt } : {}),
     ...(current.reconciliation ? { reconciliation: current.reconciliation } : {})
   })
@@ -253,6 +255,7 @@ export function writeRuntimeEnvironmentSidecarEntry(
       entry.sshAccess !== undefined ||
       entry.pendingSshAccessOperation !== undefined ||
       entry.orcadDeployment !== undefined ||
+      entry.proxyUrl !== undefined ||
       entry.orcadMigratedAt !== undefined ||
       entry.reconciliation !== undefined ||
       (entry.pairingRevisionFloor ?? basePairingRevision) > basePairingRevision)

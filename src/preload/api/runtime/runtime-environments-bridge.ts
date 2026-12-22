@@ -74,11 +74,13 @@ export const runtimeEnvironmentsApi = {
     name: string
     pairingCode: string
     allowLoopback?: boolean
+    proxyUrl?: string
   }): Promise<VerifyAndAddRuntimeEnvironmentResult> =>
     ipcRenderer.invoke('runtimeEnvironments:verifyAndAddFromPairingCode', args),
   repairFromPairingCode: (args: {
     selector: string
     pairingCode: string
+    proxyUrl?: string
   }): Promise<VerifyAndAddRuntimeEnvironmentResult> =>
     ipcRenderer.invoke('runtimeEnvironments:repairFromPairingCode', args),
   bindTeammateView: (args: { view: string; environmentId: string }): Promise<void> =>

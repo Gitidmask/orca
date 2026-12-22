@@ -10,6 +10,7 @@ import {
   redactRuntimeRelayEndpoint
 } from '../pairing/runtime-relay-endpoint'
 import { sharedHostConnection } from '../pairing/shared-host-keys'
+import { redactRemoteRuntimeProxyUrl } from '../proxy/remote-runtime-proxy-url'
 import type { WslHostServerStop } from '../wsl-hosts/wsl-host-types'
 import {
   KnownRuntimeEnvironmentSchema,
@@ -71,8 +72,11 @@ export type RuntimeEnvironmentRemoval = {
 export function redactRuntimeEnvironment(
   environment: KnownRuntimeEnvironment
 ): PublicKnownRuntimeEnvironment {
+  const { proxyUrl, ...rest } = environment
+  const redactedProxyUrl = proxyUrl ? redactRemoteRuntimeProxyUrl(proxyUrl) : ''
   return {
-    ...environment,
+    ...rest,
+    ...(redactedProxyUrl ? { proxyUrl: redactedProxyUrl } : {}),
     endpoints: environment.endpoints.map(
       ({ deviceToken: _deviceToken, publicKeyB64: _key, ...rest }) => ({
         ...rest,
@@ -185,8 +189,51 @@ export function isListedRemoteServer(
 
 type PreferredEndpointSource = Pick<
   KnownRuntimeEnvironment,
-  'name' | 'endpoints' | 'preferredEndpointId' | 'pairedDeviceId'
+  | 'name'
+  | 'endpoints'
+  | 'preferredEndpointId'
+  | 'pairedDeviceId'
+  | 'proxyUrl'
+  | 'connectionDependency'
+  | 'orcadDeployment'
 > & { id?: string }
+
+type RuntimeProxyEligibilitySource = {
+  endpoints: readonly { id: string; endpoint: string }[]
+  preferredEndpointId: string
+  connectionDependency?: 'ssh-tunnel'
+  orcadDeployment?: OrcadDeploymentLink
+  proxyUrl?: string
+}
+
+function preferredEndpointForProxy(environment: RuntimeProxyEligibilitySource) {
+  return (
+    environment.endpoints.find((entry) => entry.id === environment.preferredEndpointId) ??
+    environment.endpoints[0]
+  )
+}
+
+export function canUseRemoteRuntimeProxy(environment: RuntimeProxyEligibilitySource): boolean {
+  if (environment.connectionDependency === 'ssh-tunnel' || environment.orcadDeployment) {
+    return false
+  }
+  const endpoint = preferredEndpointForProxy(environment)
+  if (!endpoint || isRuntimeRelayEndpoint(endpoint.endpoint)) {
+    return false
+  }
+  try {
+    const { protocol } = new URL(endpoint.endpoint)
+    return protocol === 'ws:' || protocol === 'wss:'
+  } catch {
+    return false
+  }
+}
+
+export function preferredRemoteRuntimeProxyUrl(
+  environment: RuntimeProxyEligibilitySource
+): string | undefined {
+  return canUseRemoteRuntimeProxy(environment) ? environment.proxyUrl : undefined
+}
 
 export function preferredEndpoint(environment: PreferredEndpointSource) {
   const endpoint =
@@ -202,14 +249,18 @@ export function getPreferredPairedRuntimeConnection(
   environment: PreferredEndpointSource
 ): PairedRuntimeConnection {
   const endpoint = preferredEndpoint(environment)
+  const shared = sharedHostConnection(endpoint, environment.pairedDeviceId)
   const connection =
-    sharedHostConnection(endpoint, environment.pairedDeviceId) ??
-    pairedRuntimeConnectionFromOffer({
-      endpoint: endpoint.endpoint,
-      deviceToken: endpoint.deviceToken,
-      publicKeyB64: endpoint.publicKeyB64,
-      pairedDeviceId: environment.pairedDeviceId
-    })
+    shared ??
+    pairedRuntimeConnectionFromOffer(
+      {
+        endpoint: endpoint.endpoint,
+        deviceToken: endpoint.deviceToken,
+        publicKeyB64: endpoint.publicKeyB64,
+        pairedDeviceId: environment.pairedDeviceId
+      },
+      preferredRemoteRuntimeProxyUrl(environment)
+    )
   // The owner's paired device viewing a teammate's workspace names it on its own connection there.
   const teammateView = pairedTeammateViewAuth(environment.id)
   return teammateView && connection.credential.kind === 'token'

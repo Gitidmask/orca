@@ -152,6 +152,7 @@ export function runtimeEnvironmentConnectionPairingKey(
   return [
     connection.endpoint,
     pairedRuntimeConnectionIdentity(connection),
-    connection.hostPublicKeyB64
+    connection.hostPublicKeyB64,
+    connection.proxyUrl ?? ''
   ].join('\0')
 }

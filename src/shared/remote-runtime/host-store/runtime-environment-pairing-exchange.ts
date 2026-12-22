@@ -18,11 +18,13 @@ export async function exchangeSavedEnvironmentPairing(args: {
 }): Promise<KnownRuntimeEnvironment> {
   const exchanged = await exchangeRemotePairingTicket({
     offer: args.offer,
+    proxyUrl: args.saved.proxyUrl,
     hostCapabilities: args.hostCapabilities,
     send: args.send,
     saveExchanged: (deviceToken) =>
       updateEnvironmentFromPairingCode(args.userDataPath, args.saved.id, {
         pairingCode: encodePairingOffer({ ...getPreferredPairingOffer(args.saved), deviceToken }),
+        proxyUrl: args.saved.proxyUrl,
         expectedPairingRevision: args.saved.pairingRevision ?? args.saved.createdAt
       })
   })

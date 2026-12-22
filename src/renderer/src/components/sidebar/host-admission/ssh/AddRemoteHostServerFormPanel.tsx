@@ -15,6 +15,9 @@ export function AddRemoteHostServerFormPanel({
   onNameChange,
   onPairingCodeChange,
   onAllowLoopbackChange,
+  proxyUrl,
+  showProxy,
+  onProxyUrlChange,
   onSubmit,
   onCancel
 }: {
@@ -27,6 +30,9 @@ export function AddRemoteHostServerFormPanel({
   onNameChange: (value: string) => void
   onPairingCodeChange: (value: string) => void
   onAllowLoopbackChange: (value: boolean) => void
+  proxyUrl: string
+  showProxy: boolean
+  onProxyUrlChange: (value: string) => void
   onSubmit: () => void
   onCancel: () => void
 }): React.JSX.Element {
@@ -62,6 +68,9 @@ export function AddRemoteHostServerFormPanel({
         onPairingCodeChange={onPairingCodeChange}
         allowLoopback={allowLoopback}
         onAllowLoopbackChange={onAllowLoopbackChange}
+        proxyUrl={proxyUrl}
+        showProxy={showProxy}
+        onProxyUrlChange={onProxyUrlChange}
         onSubmit={submit}
       />
 

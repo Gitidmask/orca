@@ -136,6 +136,7 @@ export const KnownRuntimeEnvironmentSchema = lazyZodSchema(() =>
     sshAccess: RuntimeSshAccessLinkSchema.optional(),
     pendingSshAccessOperation: RuntimeSshAccessOperationSchema.optional(),
     orcadDeployment: OrcadDeploymentLinkSchema.optional(),
+    proxyUrl: z.string().optional(),
     /** When a migration into this managed server began committing; older snapshots predate it. */
     orcadMigratedAt: z.string().datetime().optional(),
     reconciliation: RuntimeEnvironmentReconciliationRecordSchema.optional()

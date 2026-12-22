@@ -11,6 +11,7 @@ import { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } from '../remote-runtime-memo
 import { remoteRuntimeUnavailableError } from './remote-runtime-request-frames'
 import { relayOnlyEndpointRefusal } from '../pairing/runtime-relay-endpoint'
 import { readSealedFrame, type RemoteRuntimeSealedFrame } from '../remote-runtime-sealed-frame'
+import { createRemoteRuntimeWebSocket } from './remote-runtime-websocket-dial'
 
 export type RemoteRuntimeWebSocket = {
   ws: WebSocket
@@ -114,8 +115,8 @@ function createSocket(
     return {
       ok: true,
       // Why: no runtime frame exceeds this, so a larger one is a broken peer, not a payload to buffer.
-      ws: new WebSocket(
-        connection.endpoint,
+      ws: createRemoteRuntimeWebSocket(
+        connection,
         remoteRuntimeConnectOptions(
           { maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES },
           connectTimeoutMs
@@ -124,6 +125,9 @@ function createSocket(
       handshake
     }
   } catch (error) {
+    if (error instanceof RemoteRuntimeClientError) {
+      return { ok: false, error }
+    }
     const message = error instanceof Error ? error.message : String(error)
     return {
       ok: false,

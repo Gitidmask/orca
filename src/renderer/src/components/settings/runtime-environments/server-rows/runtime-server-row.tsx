@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import {
+  canUseRemoteRuntimeProxy,
   getOrcadSshDeployment,
   type PublicKnownRuntimeEnvironment
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { redactRemoteRuntimeProxyUrl } from '../../../../../../shared/remote-runtime/proxy/remote-runtime-proxy-url'
 import type { SshTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import type { ManagedOrcadPreloadApi } from '../../../../../../preload/api/runtime/managed-orcad-api'
 import type { RemoteServerUpdateEntry } from '../../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
@@ -282,6 +284,11 @@ export function RuntimeServerRow({
         {expanded ? (
           <RuntimeServerRowDetails
             endpoint={endpoint}
+            proxyUrl={
+              canUseRemoteRuntimeProxy(environment) && environment.proxyUrl
+                ? redactRemoteRuntimeProxyUrl(environment.proxyUrl)
+                : null
+            }
             details={row.effectiveDetails}
             remoteUpdate={remoteUpdate}
             problem={row.problem ?? problemLine?.text ?? null}

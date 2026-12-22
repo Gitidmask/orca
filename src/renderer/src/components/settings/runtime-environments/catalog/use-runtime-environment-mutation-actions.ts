@@ -50,7 +50,7 @@ export function useRuntimeEnvironmentMutationActions({
     setAddServerFailure(null)
   }
 
-  const addEnvironment = async (allowLoopback: boolean): Promise<void> => {
+  const addEnvironment = async (allowLoopback: boolean, proxyUrl?: string): Promise<void> => {
     const trimmedPairingCode = pairingCode.trim()
     const trimmedName =
       name.trim() ||
@@ -71,7 +71,8 @@ export function useRuntimeEnvironmentMutationActions({
       const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
         name: trimmedName,
         pairingCode: trimmedPairingCode,
-        allowLoopback
+        allowLoopback,
+        ...(proxyUrl ? { proxyUrl } : {})
       })
       if (!result.ok) {
         if (mountedRef.current) {
