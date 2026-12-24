@@ -44,6 +44,36 @@ export const getPersonalizationPaneSearchEntries = createLocalizedCatalog(() => 
     ]
   },
   {
+    title: translate('settings.personalization.workspaceGroupScale.title', 'Workspace group size'),
+    description: translate(
+      'settings.personalization.workspaceGroupScale.description',
+      'Scale workspace icons and titles in the Conversations panel.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'settings.personalization.keywords.workspaceGroupScale',
+        'workspace group size'
+      ),
+      ...translateSearchKeyword('settings.personalization.keywords.scale', 'scale'),
+      ...translateSearchKeyword('settings.personalization.keywords.workspace', 'workspace')
+    ]
+  },
+  {
+    title: translate('settings.personalization.rowScale.title', 'Conversation row size'),
+    description: translate(
+      'settings.personalization.rowScale.description',
+      'Scale conversation titles, timestamps, and vertical spacing inside workspace groups.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'settings.personalization.keywords.rowScale',
+        'conversation row size'
+      ),
+      ...translateSearchKeyword('settings.personalization.keywords.scale', 'scale'),
+      ...translateSearchKeyword('settings.personalization.keywords.conversations', 'conversations')
+    ]
+  },
+  {
     title: translate('settings.personalization.doneAfter.title', 'Done after'),
     description: translate(
       'settings.personalization.doneAfter.description',

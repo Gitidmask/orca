@@ -5,4 +5,8 @@ export type ConversationPersonalizationSettings = {
   showConversationRevealCurrent?: boolean
   /** Hours without a new user message before an eligible conversation moves to Done. */
   conversationDoneAfterHours?: number
+  /** Scale for Conversations workspace group icons and titles. */
+  conversationWorkspaceGroupScale?: number
+  /** Scale for Conversations thread row text and vertical spacing. */
+  conversationRowScale?: number
 }

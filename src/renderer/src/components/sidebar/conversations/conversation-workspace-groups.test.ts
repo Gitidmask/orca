@@ -75,7 +75,7 @@ function makeThread(input: {
 }
 
 describe('conversation workspace groups', () => {
-  it('groups by host-qualified workspace, pins the current workspace, and sorts its threads', () => {
+  it('groups by host-qualified workspace, marks the current one without reordering, and sorts its threads', () => {
     const worktreeId = 'repo-a::/repo-a'
     const localEarly = makeThread({
       paneKey: 'local-early',
@@ -124,21 +124,65 @@ describe('conversation workspace groups', () => {
     expect(groups).toHaveLength(2)
     expect(groups[0]).toMatchObject({
       workspaceId: worktreeId,
+      hostId: 'local',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      current: false
+    })
+    expect(groups[0]?.threads.map((thread) => thread.paneKey)).toEqual([
+      'local-late',
+      'local-closed',
+      'local-early'
+    ])
+    expect(groups[1]).toMatchObject({
+      workspaceId: worktreeId,
       hostId: 'ssh:box',
       repoName: 'orca',
       workspaceName: 'self-custome',
       current: true
     })
-    expect(groups[0]?.threads.map((thread) => thread.paneKey)).toEqual(['remote'])
-    expect(groups[1]).toMatchObject({
-      workspaceId: worktreeId,
+    expect(groups[1]?.threads.map((thread) => thread.paneKey)).toEqual(['remote'])
+  })
+
+  it('sorts workspace groups by workspace name then repository name, ignoring current and activity', () => {
+    const alpha = makeThread({
+      paneKey: 'alpha',
+      worktreeId: 'repo-zeta::/alpha',
+      repoId: 'repo-zeta',
+      repoName: 'zeta',
+      workspaceName: 'alpha',
       hostId: 'local',
-      current: false
+      latestTimestamp: 1
     })
-    expect(groups[1]?.threads.map((thread) => thread.paneKey)).toEqual([
-      'local-late',
-      'local-closed',
-      'local-early'
+    const betaCurrent = makeThread({
+      paneKey: 'beta-current',
+      worktreeId: 'repo-zeta::/beta-current',
+      repoId: 'repo-zeta',
+      repoName: 'zeta',
+      workspaceName: 'beta',
+      hostId: 'local',
+      latestTimestamp: 999
+    })
+    const betaEarly = makeThread({
+      paneKey: 'beta-early',
+      worktreeId: 'repo-alpha::/beta-early',
+      repoId: 'repo-alpha',
+      repoName: 'alpha',
+      workspaceName: 'beta',
+      hostId: 'local',
+      latestTimestamp: 2
+    })
+
+    const groups = groupConversationThreads({
+      threads: [betaCurrent, alpha, betaEarly],
+      currentWorkspace: { workspaceId: 'repo-zeta::/beta-current', hostId: 'local' },
+      labels
+    })
+
+    expect(groups.map((group) => [group.workspaceName, group.repoName, group.current])).toEqual([
+      ['alpha', 'zeta', false],
+      ['beta', 'alpha', false],
+      ['beta', 'zeta', true]
     ])
   })
 

@@ -5,6 +5,8 @@ import { RepoMark } from '@/components/repo/RepoMark'
 import { VirtualizedList } from '@/components/ui/virtualized-list'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { selectConversationWorkspaceGroupScale } from '../../../../../shared/settings/conversation-personalization'
 import { DoneHeader } from '../threads/ThreadCard'
 import type { SidebarThread } from '../threads/thread-record'
 import type { ConversationWorkspaceGroup } from './conversation-workspace-groups'
@@ -17,15 +19,18 @@ const threadKey = (thread: SidebarThread) => thread.paneKey
 function WorkspaceGroupHeader({
   group,
   expanded,
+  scale,
   onToggle
 }: {
   group: ConversationWorkspaceGroup
   expanded: boolean
+  scale: number
   onToggle: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const repoName = group.repoName !== group.workspaceName ? group.repoName : null
-  const name = repoName ? `${repoName} · ${group.workspaceName}` : group.workspaceName
+  const repoName = group.repoName
+  const name = [repoName, group.workspaceName].filter(Boolean).join(' · ')
+  const iconSize = 24 * scale
   const actionLabel = expanded
     ? t('threads.collapseWorkspace', 'Collapse {{workspace}}', { workspace: name })
     : t('threads.expandWorkspace', 'Expand {{workspace}}', { workspace: name })
@@ -36,23 +41,49 @@ function WorkspaceGroupHeader({
       aria-expanded={expanded}
       aria-label={actionLabel}
       onClick={onToggle}
-      className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-xs text-muted-foreground hover:bg-worktree-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring"
+      className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-muted-foreground hover:bg-worktree-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring"
     >
       <ChevronRight
         aria-hidden
         className={cn('size-3.5 shrink-0 transition-transform', expanded && 'rotate-90')}
       />
-      {group.repo && <RepoMark repo={group.repo} />}
-      <span className="min-w-0 flex-1 truncate">
-        {repoName && <span className="text-muted-foreground">{repoName} · </span>}
-        <span className="font-medium text-foreground/80">{group.workspaceName}</span>
-      </span>
-      {group.current && (
-        <span className="shrink-0 rounded bg-worktree-sidebar-accent px-1 py-px text-2xs font-medium text-muted-foreground">
-          {t('threads.currentLabel', 'Current')}
-        </span>
+      {group.repo && (
+        <RepoMark
+          repo={group.repo}
+          size="lg"
+          style={{
+            width: iconSize,
+            height: iconSize,
+            fontSize: `${iconSize * 0.75}px`
+          }}
+        />
       )}
-      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+      <span className="flex min-w-0 flex-1 flex-col justify-center">
+        {(repoName || group.current) && (
+          <span className="flex min-w-0 items-center gap-1.5">
+            {repoName && (
+              <span
+                className="truncate"
+                style={{ fontSize: `${14 * scale}px`, lineHeight: `${20 * scale}px` }}
+              >
+                {repoName}
+              </span>
+            )}
+            {group.current && (
+              <span className="shrink-0 rounded bg-worktree-sidebar-accent px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                {t('threads.currentLabel', 'Current')}
+              </span>
+            )}
+          </span>
+        )}
+        <span
+          className="truncate font-semibold text-foreground"
+          style={{ fontSize: `${18 * scale}px`, lineHeight: `${24 * scale}px` }}
+        >
+          {group.workspaceName}
+        </span>
+      </span>
+      <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-worktree-sidebar-accent px-1.5 text-xs tabular-nums text-muted-foreground">
         {group.threads.length}
       </span>
     </button>
@@ -80,6 +111,9 @@ export function ConversationWorkspaceGroupedList({
   renderRow: (thread: SidebarThread, showWorkspaceIdentity?: boolean) => ReactNode
   listRef?: Ref<HTMLDivElement>
 }): React.JSX.Element {
+  const workspaceGroupScale = useAppStoreKey('settings', (settings) =>
+    selectConversationWorkspaceGroupScale(settings)
+  )
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const ref = useComposedRefs(setScroller, listRef)
   const openContentRef = useRef<HTMLDivElement>(null)
@@ -250,6 +284,7 @@ export function ConversationWorkspaceGroupedList({
               <WorkspaceGroupHeader
                 group={group}
                 expanded={expanded}
+                scale={workspaceGroupScale}
                 onToggle={() => toggle(group.id)}
               />
               {expanded && (

@@ -103,8 +103,6 @@ export function groupConversationThreads(args: {
     })
     .sort(
       (left, right) =>
-        Number(right.current) - Number(left.current) ||
-        right.latestTimestamp - left.latestTimestamp ||
         left.workspaceName.localeCompare(right.workspaceName) ||
         (left.repoName ?? '').localeCompare(right.repoName ?? '')
     )

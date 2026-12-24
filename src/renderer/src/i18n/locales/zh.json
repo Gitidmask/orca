@@ -79,6 +79,9 @@
         "original": "原有对话",
         "workspace": "工作区",
         "revealCurrent": "显示当前项",
+        "scale": "大小",
+        "workspaceGroupScale": "工作区分组大小",
+        "rowScale": "对话条目大小",
         "done": "已完成",
         "completed": "完成",
         "hours": "小时"
@@ -94,6 +97,14 @@
       "revealCurrent": {
         "title": "显示当前项",
         "description": "在“对话”面板中显示用于定位当前对话的按钮。"
+      },
+      "workspaceGroupScale": {
+        "title": "工作区分组大小",
+        "description": "调整“对话”面板中工作区图标和标题的大小。"
+      },
+      "rowScale": {
+        "title": "对话条目大小",
+        "description": "调整工作区内对话标题、时间和上下间距的大小。"
       },
       "doneAfter": {
         "title": "已完成时间阈值",

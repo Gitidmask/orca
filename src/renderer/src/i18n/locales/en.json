@@ -3562,6 +3562,9 @@
         "original": "original",
         "workspace": "workspace",
         "revealCurrent": "reveal current",
+        "scale": "scale",
+        "workspaceGroupScale": "workspace group size",
+        "rowScale": "conversation row size",
         "done": "done",
         "completed": "completed",
         "hours": "hours"
@@ -3577,6 +3580,14 @@
       "revealCurrent": {
         "title": "Show Reveal current",
         "description": "Show the Reveal current button in the Conversations panel."
+      },
+      "workspaceGroupScale": {
+        "title": "Workspace group size",
+        "description": "Scale workspace icons and titles in the Conversations panel."
+      },
+      "rowScale": {
+        "title": "Conversation row size",
+        "description": "Scale conversation titles, timestamps, and vertical spacing inside workspace groups."
       },
       "doneAfter": {
         "title": "Done after",

@@ -10,6 +10,8 @@ import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { selectConversationRowScale } from '../../../../../shared/settings/conversation-personalization'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import {
   activityThreadStatusId,
@@ -54,13 +56,21 @@ export function ThreadDoneButton({
 }
 
 // A finished agent is not a Done thread, so it gets an unread dot instead of a check.
-function ThreadStatusMark({ state, unread }: { state: ActivityThreadStatusId; unread: boolean }) {
+function ThreadStatusMark({
+  state,
+  unread,
+  size = 'sm'
+}: {
+  state: ActivityThreadStatusId
+  unread: boolean
+  size?: 'sm' | 'md'
+}) {
   if (state !== 'done') {
-    return <AgentStateDot state={state} title={null} unread={unread} />
+    return <AgentStateDot state={state} title={null} unread={unread} size={size} />
   }
   return unread ? (
-    <span className="flex size-2.5 items-center justify-center">
-      <span className="size-1.5 rounded-full bg-unread" />
+    <span className={cn('flex items-center justify-center', size === 'md' ? 'size-3' : 'size-2.5')}>
+      <span className={cn('rounded-full bg-unread', size === 'md' ? 'size-2' : 'size-1.5')} />
     </span>
   ) : null
 }
@@ -90,6 +100,7 @@ export const ThreadCard = memo(function ThreadCard({
   const t = useTranslate()
   const locale = useIntlLocale()
   const display = useThreadDisplay()
+  const rowScale = useAppStoreKey('settings', (settings) => selectConversationRowScale(settings))
   const showTime = display.timestamp && thread.latestTimestamp > 0
   const timestamp = useNowSnapshot(
     30000,
@@ -132,12 +143,24 @@ export const ThreadCard = memo(function ThreadCard({
       : threadAgentStateLabel(thread, t))
   const agent = formatAgentTypeLabel(thread.agentType)
   const showState = !pending && state !== 'idle'
+  const grouped = !showWorkspaceIdentity
+  const groupedFontSize = 15.6 * rowScale
+  const groupedLineHeight = 24 * rowScale
+  const groupedRowPadding = 7 * rowScale
+  const groupedTimeFontSize = 13.2 * rowScale
+  const groupedTimeLineHeight = 20 * rowScale
   return (
     <div
       className={cn(
-        'group/thread worktree-agent-row-hover relative rounded-md text-[13px]',
+        'group/thread worktree-agent-row-hover relative rounded-md',
+        grouped ? 'text-[15.6px]' : 'text-[13px]',
         selected && 'bg-worktree-sidebar-accent'
       )}
+      style={
+        grouped
+          ? { fontSize: `${groupedFontSize}px`, lineHeight: `${groupedLineHeight}px` }
+          : undefined
+      }
     >
       {/* A sibling of the action, since buttons cannot nest. */}
       <Tooltip>
@@ -190,15 +213,28 @@ export const ThreadCard = memo(function ThreadCard({
           </div>
         </TooltipContent>
       </Tooltip>
-      <div className="pointer-events-none relative flex items-start gap-1.5 py-1.5 pl-3 pr-2">
+      <div
+        className={cn(
+          'pointer-events-none relative flex items-start gap-1.5 pl-3 pr-2',
+          grouped ? 'py-[7px]' : 'py-1.5'
+        )}
+        style={
+          grouped
+            ? { paddingTop: `${groupedRowPadding}px`, paddingBottom: `${groupedRowPadding}px` }
+            : undefined
+        }
+      >
         {badgeRepo && <RepoMark repo={badgeRepo} className="mt-0.5" />}
-        {display.agentIcon && (
+        {showWorkspaceIdentity && display.agentIcon && (
           <span aria-hidden className="flex h-5 shrink-0 items-center">
             <AgentTypeIcon agentType={thread.agentType} size={14} />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <span className="flex h-5 items-center gap-1.5">
+          <span
+            className={cn('flex items-center gap-1.5', grouped ? 'h-6' : 'h-5')}
+            style={grouped ? { height: `${groupedLineHeight}px` } : undefined}
+          >
             {rename ? (
               <ThreadRenameInput
                 value={rename.value}
@@ -229,17 +265,32 @@ export const ThreadCard = memo(function ThreadCard({
               <span
                 aria-hidden
                 className={cn(
-                  'shrink-0 text-2xs tabular-nums',
+                  'shrink-0 tabular-nums',
+                  grouped ? 'text-[13.2px] leading-5' : 'text-2xs',
                   selected ? 'text-foreground/80' : 'text-muted-foreground'
                 )}
+                style={
+                  grouped
+                    ? {
+                        fontSize: `${groupedTimeFontSize}px`,
+                        lineHeight: `${groupedTimeLineHeight}px`
+                      }
+                    : undefined
+                }
               >
                 {timestamp}
               </span>
             )}
             {/* The empty slot keeps times aligned. */}
             {display.status && (
-              <span aria-hidden className="flex size-2.5 shrink-0">
-                {showState && <ThreadStatusMark state={state} unread={thread.unread} />}
+              <span aria-hidden className={cn('flex shrink-0', grouped ? 'size-3' : 'size-2.5')}>
+                {showState && (
+                  <ThreadStatusMark
+                    state={state}
+                    unread={thread.unread}
+                    size={grouped ? 'md' : 'sm'}
+                  />
+                )}
               </span>
             )}
           </span>

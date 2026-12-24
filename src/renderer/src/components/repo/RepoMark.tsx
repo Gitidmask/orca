@@ -78,17 +78,20 @@ export function isBareRepoMark(appearance: RepoMarkAppearance): boolean {
 const MARK_SIZES = {
   // Why: emoji glyphs scale with font size (0.9em), so the text size pins them to the icon box.
   sm: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' },
-  md: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' }
+  md: { box: 'size-4 rounded-[4px] text-xs', icon: 'size-3.5' },
+  lg: { box: 'size-6 rounded-md text-lg', icon: 'size-[1.111em]' }
 } as const
 
 export function RepoMarkView({
   appearance,
   size = 'sm',
-  className
+  className,
+  style
 }: {
   appearance: RepoMarkAppearance
   size?: keyof typeof MARK_SIZES
   className?: string
+  style?: React.CSSProperties
 }): React.JSX.Element {
   const sizes = MARK_SIZES[size]
   const repoIcon = appearance.icon
@@ -96,6 +99,7 @@ export function RepoMarkView({
   const fills = repoIcon.type === 'letters' || repoIcon.type === 'image'
   const bare = isBareRepoMark(appearance)
   const glyphSize = fills ? 'size-full' : sizes.icon
+  const tileStyle = fills || bare ? style : { ...glyphTileStyle(appearance.color), ...style }
   return (
     <span
       aria-hidden="true"
@@ -104,7 +108,7 @@ export function RepoMarkView({
         sizes.box,
         className
       )}
-      style={fills || bare ? undefined : glyphTileStyle(appearance.color)}
+      style={tileStyle}
     >
       <RepoIconGlyph
         repoIcon={repoIcon}
@@ -160,12 +164,14 @@ export function RepoMarkTile({
 export function RepoMark({
   repo,
   size,
-  className
+  className,
+  style
 }: {
   repo: RepoMarkRepo
   size?: keyof typeof MARK_SIZES
   className?: string
+  style?: React.CSSProperties
 }): React.JSX.Element {
   const appearance = useRepoMarkAppearance(repo)
-  return <RepoMarkView appearance={appearance} size={size} className={className} />
+  return <RepoMarkView appearance={appearance} size={size} className={className} style={style} />
 }

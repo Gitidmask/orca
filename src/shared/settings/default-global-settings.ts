@@ -23,6 +23,8 @@ import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested
 import { getDefaultWorkspaceCleanupRules } from '../workspace-cleanup/workspace-cleanup-policy'
 import {
   DEFAULT_CONVERSATION_DONE_AFTER_HOURS,
+  DEFAULT_CONVERSATION_ROW_SCALE,
+  DEFAULT_CONVERSATION_WORKSPACE_GROUP_SCALE,
   DEFAULT_SHOW_CONVERSATION_REVEAL_CURRENT,
   DEFAULT_SHOW_ORIGINAL_CONVERSATION_PANEL
 } from './conversation-personalization'
@@ -55,6 +57,8 @@ export function buildDefaultSettings(args: {
     showOriginalConversationPanel: DEFAULT_SHOW_ORIGINAL_CONVERSATION_PANEL,
     showConversationRevealCurrent: DEFAULT_SHOW_CONVERSATION_REVEAL_CURRENT,
     conversationDoneAfterHours: DEFAULT_CONVERSATION_DONE_AFTER_HOURS,
+    conversationWorkspaceGroupScale: DEFAULT_CONVERSATION_WORKSPACE_GROUP_SCALE,
+    conversationRowScale: DEFAULT_CONVERSATION_ROW_SCALE,
     branchPrefix: 'git-username',
     branchPrefixCustom: '',
     jiraIssueKeyCasing: 'lowercase',
