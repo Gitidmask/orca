@@ -66,6 +66,8 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const [revealRequest, setRevealRequest] = useState(0)
   const [revealTarget, setRevealTarget] = useState<MainWindowConversationTarget | null>(null)
   const [renaming, setRenaming] = useState<{ paneKey: string; value: string } | null>(null)
+  const [workspaceGroupCollapseTarget, setWorkspaceGroupCollapseTarget] =
+    useState<HTMLDivElement | null>(null)
   const currentWorkspace = useAppStoreFields(
     ['activeWorkspaceKey', 'activeWorktreeId', 'activeWorkspaceExecutionHostId'],
     useShallow((state) => {
@@ -301,6 +303,14 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
       <SidebarSectionHeader
         title={t('appRail.conversations', 'Conversations')}
         sectionId="conversations"
+        titleAccessory={
+          display.groupByWorkspace ? (
+            <div
+              ref={setWorkspaceGroupCollapseTarget}
+              className="relative flex shrink-0 items-center empty:hidden"
+            />
+          ) : undefined
+        }
         actions={
           <>
             <ConversationWorkspaceScopeMenu
@@ -327,6 +337,7 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
               revealKey={revealKey}
               revealGroupId={revealGroupId}
               revealRequest={revealRequest}
+              collapseAllTarget={workspaceGroupCollapseTarget}
               renderRow={renderThreadRow}
             />
           ) : (

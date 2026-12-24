@@ -36399,6 +36399,8 @@
     "workspaceScope": "Filter by workspace",
     "allWorkspaces": "All workspaces",
     "currentWorkspace": "Current workspace",
+    "collapseAllWorkspaces": "Collapse all workspaces",
+    "expandAllWorkspaces": "Expand all workspaces",
     "expandWorkspace": "Expand {{workspace}}",
     "collapseWorkspace": "Collapse {{workspace}}",
     "display": "Thread display",

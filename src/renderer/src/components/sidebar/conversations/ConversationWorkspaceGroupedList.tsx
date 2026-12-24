@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { createPortal } from 'react-dom'
 import { useComposedRefs } from 'radix-ui/internal'
 import { RepoMark } from '@/components/repo/RepoMark'
 import { VirtualizedList } from '@/components/ui/virtualized-list'
@@ -9,6 +10,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectConversationWorkspaceGroupScale } from '../../../../../shared/settings/conversation-personalization'
 import { DoneHeader } from '../threads/ThreadCard'
 import type { SidebarThread } from '../threads/thread-record'
+import { ConversationCollapseAllButton } from './ConversationCollapseAllButton'
 import type { ConversationWorkspaceGroup } from './conversation-workspace-groups'
 
 const DONE_HEADER_HEIGHT_PX = 36
@@ -60,13 +62,9 @@ function WorkspaceGroupHeader({
       )}
       <span
         className="min-w-0 flex-1 truncate"
-        style={{ fontSize: `${18 * scale}px`, lineHeight: `${24 * scale}px` }}
+        style={{ fontSize: `${14 * scale}px`, lineHeight: `${20 * scale}px` }}
       >
-        {repoName && (
-          <span className="text-muted-foreground" style={{ fontSize: `${14 * scale}px` }}>
-            {repoName} ·{' '}
-          </span>
-        )}
+        {repoName && <span className="text-muted-foreground">{repoName} · </span>}
         <span className="font-semibold text-foreground">{group.workspaceName}</span>
       </span>
       {group.current && (
@@ -90,7 +88,8 @@ export function ConversationWorkspaceGroupedList({
   revealGroupId,
   revealRequest,
   renderRow,
-  listRef
+  listRef,
+  collapseAllTarget
 }: {
   groups: readonly ConversationWorkspaceGroup[]
   doneThreads: readonly SidebarThread[]
@@ -101,6 +100,7 @@ export function ConversationWorkspaceGroupedList({
   revealRequest?: number
   renderRow: (thread: SidebarThread, showWorkspaceIdentity?: boolean) => ReactNode
   listRef?: Ref<HTMLDivElement>
+  collapseAllTarget?: HTMLElement | null
 }): React.JSX.Element {
   const workspaceGroupScale = useAppStoreKey('settings', (settings) =>
     selectConversationWorkspaceGroupScale(settings)
@@ -265,8 +265,30 @@ export function ConversationWorkspaceGroupedList({
     })
   }
 
+  const allCollapsed = groups.length > 0 && groups.every((group) => collapsed.has(group.id))
+  const toggleAll = (): void => {
+    setCollapsed((current) => {
+      const collapse = groups.length > 0 && !groups.every((group) => current.has(group.id))
+      const next = new Set(current)
+      for (const group of groups) {
+        if (collapse) {
+          next.add(group.id)
+        } else {
+          next.delete(group.id)
+        }
+      }
+      return next
+    })
+  }
+
   return (
     <div ref={ref} className="worktree-sidebar-scrollbar min-h-0 scroll-py-9 overflow-y-auto pl-1">
+      {collapseAllTarget && groups.length > 0
+        ? createPortal(
+            <ConversationCollapseAllButton allCollapsed={allCollapsed} onToggle={toggleAll} />,
+            collapseAllTarget
+          )
+        : null}
       <div ref={openContentRef}>
         {groups.map((group) => {
           const expanded = !collapsed.has(group.id)

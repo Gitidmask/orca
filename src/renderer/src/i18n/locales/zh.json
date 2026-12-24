@@ -36315,6 +36315,8 @@
     "workspaceScope": "按工作区筛选",
     "allWorkspaces": "全部工作区",
     "currentWorkspace": "当前工作区",
+    "collapseAllWorkspaces": "折叠所有工作区",
+    "expandAllWorkspaces": "展开所有工作区",
     "expandWorkspace": "展开 {{workspace}}",
     "collapseWorkspace": "收起 {{workspace}}",
     "display": "对话显示选项",
