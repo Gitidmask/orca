@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { memo, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
@@ -26,6 +27,7 @@ import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { RightSidebarToggle } from './chrome/RightSidebarToggle'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
+import type { LeftSidebarStyleVariables } from './appearance/left-sidebar-appearance'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
@@ -102,12 +104,23 @@ function PendingCreationSurface(props: {
   return opensChat ? <PendingNativeChatCreation {...props} /> : <WorktreeCreationPanel {...props} />
 }
 
+function SkillsPageRoute(): React.JSX.Element | null {
+  const available = useAppStoreKey('settings', (settings) => settings?.skillsPageAvailable)
+  // A paired browser can change hosts while the page is open or in navigation history.
+  useEffect(() => {
+    if (available === false) {
+      appStoreActions.closeSkillsPage()
+    }
+  }, [available])
+  return available ? <SkillsPage /> : null
+}
+
 function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const { activeView, activePendingCreationId, creationLayoutActive } = layout
   return (
     <>
       {activeView === 'settings' ? <Settings /> : null}
-      {activeView === 'skills' ? <SkillsPage /> : null}
+      {activeView === 'skills' ? <SkillsPageRoute /> : null}
       {activeView === 'artifacts' ? <ArtifactsPage /> : null}
       {activeView === 'tasks' ? <TaskPage /> : null}
       {activeView === 'automations' ? <AutomationsPage /> : null}
@@ -154,11 +167,14 @@ export function AppWorkspaceShell(props: {
     }
   }, [layout.activeView])
 
+  const leftListOpen = layout.showSidebar && layout.sidebarOpen
   // Without a docked left rail or open sidebar, inset the card's left edge so its rounded corners stay framed.
   const insetCardLeft =
-    layout.appRailWidth === 0 &&
-    !(layout.showSidebar && layout.sidebarOpen) &&
-    layout.activeView !== 'settings'
+    layout.appRailWidth === 0 && !leftListOpen && layout.activeView !== 'settings'
+  const cardLeftTint: LeftSidebarStyleVariables | undefined =
+    leftListOpen && layout.leftSidebarStyle
+      ? { '--shell-card-left-tint': layout.leftSidebarStyle['--worktree-sidebar'] }
+      : undefined
   // With a docked rail and collapsed sidebar, keep the top 36px on the frame so traffic lights and left controls
   // never cross the card edge; the rounded card starts cleanly below the header row.
   const cardBelowHeader = layout.appRailWidth > 0 && layout.leftTitlebarChromeLayout.isFloating
@@ -187,49 +203,46 @@ export function AppWorkspaceShell(props: {
       <ConversationHistoryProvider>
         {/* With or without the rail, the frame draws one card around the panes (main.css [data-shell-card]) so tabs
           and sidebar look the same either way; the content column paints nothing of its own. */}
-        <div
-          className="app-shell-frame flex flex-row flex-1 min-h-0 overflow-hidden"
-          data-shell-card=""
-          data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
-          data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
-          data-bot-window={layout.botWindowMode ? '' : undefined}
-        >
-          {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
-          <div className="flex flex-col flex-1 min-w-0 min-h-0">
-            {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-            {!layout.leftTitlebarChromeLayout.shouldMount ? (
-              <div className="titlebar">
-                <div
-                  className="flex items-center shrink-0 mr-2"
-                  // Why: a rail page lays the left segment out as Workspaces does for the saved state, so Back/Forward
-                  // keep their x across the switch; untinted, because the list itself is not on screen.
-                  style={
-                    layout.listHiddenByRailPage && layout.savedSidebarOpen
-                      ? {
-                          width: layout.appRailWidth + layout.sidebarWidth,
-                          alignSelf: 'stretch',
-                          marginRight: 0
-                        }
-                      : undefined
-                  }
-                >
-                  {titlebarLeftControls}
-                </div>
-                {titlebarMainStrip}
-              </div>
-            ) : null}
-            <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
-              <AppShellLeftColumn
-                layout={layout}
-                titlebarLeftControls={titlebarLeftControls}
-                rail={
-                  <AppRail
-                    listVisible={layout.showSidebar && layout.sidebarOpen}
-                    style={layout.leftSidebarStyle}
-                  />
+      <div
+        className="app-shell-frame flex flex-row flex-1 min-h-0 overflow-hidden"
+        data-shell-card=""
+        data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
+        data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
+        data-bot-window={layout.botWindowMode ? '' : undefined}
+      >
+        {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
+        <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
+          {!layout.leftTitlebarChromeLayout.shouldMount ? (
+            <div className="titlebar">
+              <div
+                className="flex items-center shrink-0 mr-2"
+                // Why: a rail page lays the left segment out as Workspaces does for the saved state, so Back/Forward
+                // keep their x across the switch.
+                style={
+                  layout.listHiddenByRailPage && layout.savedSidebarOpen
+                    ? {
+                        width: layout.appRailWidth + layout.sidebarWidth,
+                        alignSelf: 'stretch',
+                        marginRight: 0
+                      }
+                    : undefined
                 }
-                list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
-              />
+              >
+                {titlebarLeftControls}
+              </div>
+              {titlebarMainStrip}
+            </div>
+          ) : null}
+          <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+            <AppShellLeftColumn
+              layout={layout}
+              titlebarLeftControls={titlebarLeftControls}
+              rail={<AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />}
+              list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
+            />
+            {/* Keeps the card's frame-colored shadow off the sidebar (main.css). */}
+            <div className="flex flex-1 min-w-0 min-h-0 overflow-clip" data-shell-card-slot="">
               <div
                 className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
                 data-workspace-shell-content=""
@@ -238,6 +251,7 @@ export function AppWorkspaceShell(props: {
                 data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
                 data-shell-card-settings={layout.activeView === 'settings' ? '' : undefined}
                 data-shell-card-page={layout.terminalWorkbenchVisible ? undefined : ''}
+                style={cardLeftTint}
               >
                 {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
                 {layout.stackedSidebarOpen ? (
@@ -245,18 +259,11 @@ export function AppWorkspaceShell(props: {
                 ) : null}
                 {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
                 <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
-                  {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
+                  {/* Use the window edge and account for the open header's bottom border. */}
                   {showsFloatingRightSidebarToggle(layout) && (
                     <div
                       data-window-controls-inset=""
-                      className="absolute top-0 z-10 flex h-(--app-header-height) items-center"
-                      style={
-                        {
-                          // Why: --window-controls-width keeps the toggle clear of the fixed window-controls overlay (138px on custom chrome, 0px otherwise); no internal spacer — one would cover the pane-actions Ellipsis button with an unclickable div.
-                          right: 'var(--window-controls-width)',
-                          WebkitAppRegion: 'no-drag'
-                        } as React.CSSProperties
-                      }
+                      className="fixed top-0 right-(--window-controls-width) z-10 flex h-(--app-header-height) items-center pb-px right-sidebar-header-no-drag"
                     >
                       <RightSidebarToggle />
                     </div>

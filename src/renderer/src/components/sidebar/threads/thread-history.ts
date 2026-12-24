@@ -4,26 +4,31 @@ import { useClosedThreads } from './use-closed-threads'
 import { restoreCompletion, rollbackReplacement } from './thread-history-writer'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useNow } from '@/lib/window-activity/use-now'
-import { migrateThreadKeys, type SavedThread } from './thread-record'
+import {
+  pendingLaunchForPane,
+  migrateThreadKeys,
+  mergeThread,
+  type SavedThread,
+  type SidebarThread
+} from './thread-record'
 export type { SavedThread, SidebarThread } from './thread-record'
 import { useActiveThreadRecords } from './use-active-thread-records'
 import { useProfileHistory } from './use-profile-history'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { AgentPaneThread } from '../../activity/threads/activity-thread-types'
 import type { ActivityThreadSnapshot } from '../../activity/threads/activity-thread-projection'
-import {
-  combinedHistoryRows,
-  removeConversationWorkspaceRecords,
-  useConversationWorkspaceRemovals,
-  withoutRemovedWorkspaces
-} from './conversation-workspace-removals'
-import { projectOpenedThreadHistory } from './thread-history-opened'
+
+type History = ReturnType<typeof useProfileHistory>['history']
+function combinedRows(history: History) {
+  const rows = new Map(history.rows)
+  history.live?.forEach((row, key) => rows.set(key, row))
+  return rows
+}
 
 const empty = new Map<string, SavedThread>()
 
 export function useThreadHistory(
-  live: AgentPaneThread[],
+  live: SidebarThread[],
   store: ActivityThreadSnapshot['storeData'],
   isBot: (worktree: Worktree) => boolean,
   allThreads: AgentPaneThread[]
@@ -32,37 +37,120 @@ export function useThreadHistory(
   const { profile, persistent, history, setHistory, ready, writer } = useProfileHistory()
   const { active, excluded } = useActiveThreadRecords(live, store, allThreads)
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set())
-  const workspaceRemovals = useConversationWorkspaceRemovals(store)
-  const removedWorkspaces = workspaceRemovals.removed
-  const base = useMemo(
-    () =>
-      history.profile === profile
-        ? withoutRemovedWorkspaces(history.rows, removedWorkspaces)
-        : empty,
-    [history, profile, removedWorkspaces]
-  )
-  const recent = useMemo(
-    () =>
-      history.profile === profile
-        ? withoutRemovedWorkspaces(history.live ?? empty, removedWorkspaces)
-        : empty,
-    [history, profile, removedWorkspaces]
-  )
+  const base = history.profile === profile ? history.rows : empty
+  const recent = history.profile === profile ? (history.live ?? empty) : empty
   const migrated = useMemo(() => migrateThreadKeys(base, saving), [base, saving])
   const { snapshots, departing, archivedRows } = useThreadSnapshots(active, migrated.rows, recent)
-  const opened = useMemo(
-    () =>
-      projectOpenedThreadHistory({
-        snapshots,
-        migrated,
-        recent,
-        removedWorkspaces,
-        structuredTabs: store.structuredTabs,
-        now,
-        saving
-      }),
-    [migrated, snapshots, recent, removedWorkspaces, store.structuredTabs, now, saving]
-  )
+  const opened = useMemo(() => {
+    const lookup = (key: string) => recent.get(key) ?? migrated.rows.get(key)
+    const updates = new Map(migrated.updates)
+    const removed = [...migrated.removed]
+    const visible = new Set<string>()
+    const records = new Map<string, SavedThread>()
+    const threads: SidebarThread[] = []
+    const doneThreads: SidebarThread[] = []
+    for (const { thread, row } of snapshots) {
+      if (!row) {
+        threads.push(thread)
+        continue
+      }
+      if (visible.has(row.key)) {
+        continue
+      }
+      visible.add(row.key)
+      const provisional = row.provider
+        ? JSON.stringify([row.host, row.workspace, 'terminal', row.agent, row.pane])
+        : row.key
+      let old = lookup(row.key)
+      if (row.pane === `launch-${thread.tab.id}`) {
+        records.set(row.pane, old ?? row)
+        threads.push(thread)
+        continue
+      }
+      let prior = lookup(provisional)
+      // Activity can retain a closed pane until its events expire.
+      const deleted = old?.deleted ? old : prior?.deleted ? prior : null
+      if (deleted) {
+        const reopened = row.chat
+          ? store.structuredTabs.some(
+              (tab) =>
+                tab.entityId === row.chat &&
+                tab.worktreeId === row.workspace &&
+                (!tab.executionHostId || tab.executionHostId === row.host)
+            )
+          : row.pane !== deleted.pane || (row.resumedAt ?? 0) > (deleted.resumedAt ?? deleted.at)
+        if (!reopened && !(row.turn && row.turn > (deleted.turn || deleted.at))) {
+          if (deleted.key !== row.key) {
+            updates.set(row.key, { ...deleted, key: row.key, provider: row.provider })
+            removed.push(deleted.key)
+          }
+          continue
+        }
+        if (old?.deleted) {
+          old = undefined
+        }
+        if (prior?.deleted) {
+          prior = undefined
+          if (provisional !== row.key) {
+            removed.push(provisional)
+          }
+        }
+      }
+      if (provisional !== row.key && prior) {
+        visible.add(provisional)
+        // Let the pending completion commit or roll back before retiring its key.
+        if (saving.has(provisional)) {
+          const incoming = { ...row, key: provisional }
+          const pending = mergeThread(
+            incoming,
+            prior,
+            undefined,
+            now,
+            !!thread.tab.customTitle,
+            thread.standInTitle
+          )
+          if (pending !== prior) {
+            updates.set(provisional, pending)
+          }
+          records.set(row.pane, pending)
+          const list = pending.done ? doneThreads : threads
+          list.push(thread)
+          continue
+        }
+        removed.push(provisional)
+      }
+      let record = mergeThread(row, old, prior, now, !!thread.tab.customTitle, thread.standInTitle)
+      const launch = pendingLaunchForPane(row, thread.tab, lookup)
+      if (launch && !record.pendingClose) {
+        visible.add(launch.key)
+        removed.push(launch.key)
+        record = { ...record, pendingClose: launch.pendingClose }
+      }
+      if (record !== old) {
+        updates.set(record.key, record)
+      }
+      records.set(row.pane, record)
+      const list = record.done ? doneThreads : threads
+      list.push(
+        record.at === thread.latestTimestamp && record.title === thread.paneTitle
+          ? thread
+          : {
+              ...thread,
+              latestTimestamp: record.at,
+              paneTitle: record.title,
+              ...(record.title !== thread.paneTitle && { untitledChat: false })
+            }
+      )
+    }
+    return {
+      records,
+      visible,
+      updates,
+      removed,
+      threads,
+      doneThreads
+    }
+  }, [migrated, snapshots, recent, store.structuredTabs, now, saving])
   useLayoutEffect(
     () => registerThreadChats({ profile, records: opened.records }),
     [profile, opened.records]
@@ -114,9 +202,7 @@ export function useThreadHistory(
         return { ...previous, live }
       }
       const rows =
-        previous.profile === profile
-          ? combinedHistoryRows(previous)
-          : new Map<string, SavedThread>()
+        previous.profile === profile ? combinedRows(previous) : new Map<string, SavedThread>()
       for (const key of removed) {
         rows.delete(key)
       }
@@ -132,7 +218,7 @@ export function useThreadHistory(
       if (previous.profile !== profile) {
         return previous
       }
-      const rows = combinedHistoryRows(previous)
+      const rows = combinedRows(previous)
       if (marker) {
         rows.set(record.key, marker)
       } else {
@@ -148,7 +234,7 @@ export function useThreadHistory(
           if (previous.profile !== profile) {
             return previous
           }
-          const rows = combinedHistoryRows(previous)
+          const rows = combinedRows(previous)
           const restored = rollbackReplacement(rows, record, marker)
           return restored ? { profile, rows: rows.set(restored.key, restored) } : previous
         })
@@ -169,7 +255,7 @@ export function useThreadHistory(
       completionAt,
       reopenedAt: done ? undefined : completionAt
     }
-    setHistory((previous) => ({ profile, rows: combinedHistoryRows(previous).set(row.key, row) }))
+    setHistory((previous) => ({ profile, rows: combinedRows(previous).set(row.key, row) }))
     if (writer) {
       setSaving((keys) => new Set(keys).add(row.key))
       await writer
@@ -188,7 +274,7 @@ export function useThreadHistory(
               return previous
             }
             const restored = restoreCompletion(latest, record)
-            return { profile, rows: combinedHistoryRows(previous).set(record.key, restored) }
+            return { profile, rows: combinedRows(previous).set(record.key, restored) }
           })
           throw error
         })
@@ -201,18 +287,6 @@ export function useThreadHistory(
         })
     }
   }
-  async function removeWorkspace(workspaceId: string, executionHostId: ExecutionHostId) {
-    await removeConversationWorkspaceRecords({
-      history,
-      extraRecords: [...opened.records.values(), ...closed.records.values()],
-      profile,
-      setHistory,
-      writer,
-      target: { workspaceId, executionHostId },
-      markRemoved: workspaceRemovals.markRemoved,
-      clearRemoved: workspaceRemovals.clearRemoved
-    })
-  }
   return {
     threads: opened.threads,
     doneThreads: opened.doneThreads,
@@ -221,7 +295,6 @@ export function useThreadHistory(
     ready,
     replace,
     canEdit: (key: string) => (!persistent || !!writer) && !saving.has(key),
-    setDone,
-    removeWorkspace
+    setDone
   }
 }
