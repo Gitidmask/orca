@@ -177,7 +177,7 @@ it('lists a deleted thread again once its session is resumed in the same pane', 
   ).toEqual([[left, 'fix login', 'done']])
 })
 
-it('moves a thread closed while unread to Done after a week, and back if its pane returns', () => {
+it('keeps the legacy week timer off and reopens a closed thread when its pane returns', () => {
   const day = 24 * 60 * 60 * 1000
   const list = showThreads()
   const finish = () =>
@@ -201,10 +201,9 @@ it('moves a thread closed while unread to Done after a week, and back if its pan
   list.after(() => finish())
   expect(list.history().threads[0]?.unread).toBe(true)
   expect(list.after(closeTab)).toEqual({ open: [], closed: ['Fix login'] })
-  list.after(() => vi.advanceTimersByTime(6 * day))
+  list.after(() => vi.advanceTimersByTime(7 * day))
+  expect(list.history().closed.threads.map((row) => row.paneTitle)).toEqual(['Fix login'])
   expect(done()).toEqual([])
-  expect(list.after(() => vi.advanceTimersByTime(day)).closed).toEqual([])
-  expect(done()).toEqual(['Fix login'])
 
   const back = list.after(() => {
     useAppStore.setState({ tabsByWorktree })

@@ -23,6 +23,7 @@ import {
   type NotificationWorkspaceRuntime
 } from './notification-owner-routing'
 import {
+  notificationConversationTarget,
   openNotificationClickRoute,
   resolveNotificationClickRoute
 } from './notification-click-route'
@@ -116,7 +117,14 @@ export function deliverNativeNotification(
     clickHandler = () => {
       release()
       if (destination === 'conversations') {
-        void openAppViewInMainWindow({ view: 'conversations' })
+        const conversationTarget =
+          clickRoute && workspaceIdentity
+            ? notificationConversationTarget(clickRoute, workspaceIdentity)
+            : undefined
+        void openAppViewInMainWindow({
+          view: 'conversations',
+          ...(conversationTarget ? { conversationTarget } : {})
+        })
         return
       }
       if (clickRoute && workspaceIdentity) {

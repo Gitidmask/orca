@@ -776,6 +776,33 @@ describe('window-bot-claims pure model (B1)', () => {
       automationBotFilter: { workspaceId: homeKey, name: 'Layout owner', hostId: HOST }
     }
     expect(parseOpenInMainWindowRequest(botFilterReq)).toEqual(botFilterReq)
+    const conversationsReq = {
+      view: 'conversations',
+      conversationTarget: {
+        worktreeId: homeKey,
+        paneKey: 'tab-1:leaf-1',
+        executionHostId: HOST
+      }
+    }
+    expect(parseOpenInMainWindowRequest(conversationsReq)).toEqual(conversationsReq)
+    expect(
+      parseOpenInMainWindowRequest({
+        view: 'conversations',
+        conversationTarget: { worktreeId: '', executionHostId: HOST }
+      })
+    ).toBeNull()
+    expect(
+      parseOpenInMainWindowRequest({
+        view: 'conversations',
+        conversationTarget: { worktreeId: homeKey, paneKey: '', executionHostId: HOST }
+      })
+    ).toBeNull()
+    expect(
+      parseOpenInMainWindowRequest({
+        view: 'conversations',
+        conversationTarget: { worktreeId: homeKey, executionHostId: 'bad-host' }
+      })
+    ).toBeNull()
     expect(
       parseOpenInMainWindowRequest({
         view: 'automations',

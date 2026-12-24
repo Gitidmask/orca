@@ -25,6 +25,7 @@ import {
   type OwnerNoticeClickTarget,
   dismissWorkspaceOverlaysIn,
   openNotificationClickRoute,
+  ownerNoticeConversationTarget,
   resolveOwnerNoticeClickTarget
 } from '../ipc/notifications/notification-click-route'
 import { screencastHostDisplay } from '../browser/cdp/screencast/browser-screencast-host-scale'
@@ -52,10 +53,17 @@ function openOnClick(notification: Notification, target: OwnerNoticeClickTarget)
   return release
 }
 
-function openConversationsOnClick(notification: Notification): void {
+function openConversationsOnClick(
+  notification: Notification,
+  target: OwnerNoticeClickTarget | null
+): void {
   const click = (): void => {
     release()
-    void openAppViewInMainWindow({ view: 'conversations' })
+    const conversationTarget = ownerNoticeConversationTarget(target)
+    void openAppViewInMainWindow({
+      view: 'conversations',
+      ...(conversationTarget ? { conversationTarget } : {})
+    })
   }
   const release = retainNotificationUntilRelease(notification, () => {
     notification.removeListener('click', click)
@@ -91,7 +99,7 @@ export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
         ...(itemPaneKey ? macosPaneNotificationGroup(itemPaneKey, id) : {})
       })
       if (openConversationsPanel) {
-        openConversationsOnClick(notification)
+        openConversationsOnClick(notification, clickTarget)
       } else if (clickTarget) {
         const release = openOnClick(notification, clickTarget)
         if (itemPaneKey) {

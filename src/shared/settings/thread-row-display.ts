@@ -1,4 +1,5 @@
 export const DEFAULT_THREAD_ROW_DISPLAY = {
+  groupByWorkspace: true,
   projectBadge: true,
   workspaceName: true,
   projectName: false,

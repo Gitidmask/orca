@@ -144,6 +144,7 @@ export async function completeSameIdHostScopedRemoval(args: {
   target: PreservedBranchTarget
   worktreeBeforeRemoval: PreservedBranchWorktree
   suppressPreservedBranchToast: boolean
+  rowAlreadyDropped?: boolean
   paired?: PairedWorkspaceVmCleanup
   samePairing: () => boolean
   ownsBranchCleanup: () => boolean

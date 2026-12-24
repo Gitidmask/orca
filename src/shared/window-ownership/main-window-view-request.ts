@@ -28,11 +28,18 @@ export type MainWindowAutomationBotFilter = {
   readonly hostId: ExecutionHostId
 }
 
+export type MainWindowConversationTarget = {
+  readonly worktreeId: string
+  readonly paneKey?: string
+  readonly executionHostId?: ExecutionHostId
+}
+
 export type OpenInMainWindowRequest = {
   readonly view: MainWindowAppView
   readonly settingsTarget?: unknown
   readonly automationRunNavigation?: MainWindowAutomationRunNavigation
   readonly automationBotFilter?: MainWindowAutomationBotFilter
+  readonly conversationTarget?: MainWindowConversationTarget
 }
 
 const MAIN_WINDOW_APP_VIEW_SET: ReadonlySet<string> = new Set(MAIN_WINDOW_APP_VIEWS)
@@ -67,6 +74,25 @@ function parseAutomationBotFilter(raw: unknown): MainWindowAutomationBotFilter |
   return { workspaceId: raw.workspaceId, name: raw.name, hostId }
 }
 
+function parseConversationTarget(raw: unknown): MainWindowConversationTarget | null {
+  if (!isPlainObject(raw) || !isNonEmptyString(raw.worktreeId)) {
+    return null
+  }
+  if (raw.paneKey !== undefined && !isNonEmptyString(raw.paneKey)) {
+    return null
+  }
+  const executionHostId =
+    raw.executionHostId === undefined ? undefined : parseExactHostId(raw.executionHostId)
+  if (raw.executionHostId !== undefined && !executionHostId) {
+    return null
+  }
+  return {
+    worktreeId: raw.worktreeId,
+    ...(raw.paneKey !== undefined ? { paneKey: raw.paneKey } : {}),
+    ...(executionHostId ? { executionHostId } : {})
+  }
+}
+
 export function parseOpenInMainWindowRequest(raw: unknown): OpenInMainWindowRequest | null {
   if (!isPlainObject(raw) || !('view' in raw)) {
     return null
@@ -90,10 +116,18 @@ export function parseOpenInMainWindowRequest(raw: unknown): OpenInMainWindowRequ
   if (raw.automationBotFilter !== undefined && !automationBotFilter) {
     return null
   }
+  const conversationTarget =
+    raw.conversationTarget !== undefined
+      ? parseConversationTarget(raw.conversationTarget)
+      : undefined
+  if (raw.conversationTarget !== undefined && !conversationTarget) {
+    return null
+  }
   return {
     view,
     ...(settingsTarget !== undefined ? { settingsTarget } : {}),
     ...(automationRunNavigation ? { automationRunNavigation } : {}),
-    ...(automationBotFilter ? { automationBotFilter } : {})
+    ...(automationBotFilter ? { automationBotFilter } : {}),
+    ...(conversationTarget ? { conversationTarget } : {})
   }
 }

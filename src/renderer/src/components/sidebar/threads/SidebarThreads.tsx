@@ -1,7 +1,6 @@
 import { BOTS_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
 import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { THREAD_HOME_GROUP_PREFIX } from '../../../../../shared/folder-workspaces/thread-home'
-import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { watchChatOpenIntent } from '@/lib/agent-session/open/chat-open-intent'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { useBots } from '@/lib/bot-catalog'
@@ -45,12 +44,12 @@ import {
   makePaneKey
 } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { useAllAgentPaneThreads } from '../../activity/threads/use-agent-pane-threads'
-import { useThreadHistory, type SidebarThread as AgentPaneThread } from './thread-history'
+import type { SidebarThread as AgentPaneThread } from './thread-history'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { useActivityThreadActionBindings } from '../../activity/thread-list/use-activity-thread-action-bindings'
 import { createThreadOwnerChangeCheck, startThread } from './start-thread'
-
-import { placeUntitledChat, sidebarThreads } from './sidebar-threads'
+import { placeUntitledChat } from './sidebar-threads'
+import type { ConversationHistory } from '../conversations/use-conversation-history-source'
 
 const loadReopener = () => import('./reopen-thread')
 
@@ -65,13 +64,15 @@ export default function SidebarThreads({
   visible,
   standalone,
   projectsCollapsed,
-  projectsFirst
+  projectsFirst,
+  history
 }: {
   onOpen: () => void
   visible: boolean
   standalone: boolean
   projectsCollapsed: boolean
   projectsFirst: boolean
+  history: ConversationHistory
 }) {
   const t = useTranslate()
   const savedHeight = useAppStoreKey('sidebarThreadsHeight')
@@ -81,7 +82,7 @@ export default function SidebarThreads({
   )
   const folded = useAppStoreKey('collapsedGroups', (groups) => !standalone && groups.has(FOLD_KEY))
   const profile = useAppStoreKey('activeOrcaProfileId')
-  const { allThreads, storeData } = useAllAgentPaneThreads({ inbox: true })
+  const { storeData } = useAllAgentPaneThreads({ inbox: true })
   const listRef = useRef<HTMLDivElement>(null)
   const front = useAppStoreFieldsWhen(
     visible && !folded,
@@ -137,18 +138,6 @@ export default function SidebarThreads({
       ),
     [bots, botsByHomeFolder, groupHomes, ancestors]
   )
-  const names = useStructuredChatTabNames()
-  const live = useMemo(
-    () =>
-      sidebarThreads(
-        { allThreads, storeData },
-        names,
-        t('threads.untitled', 'New thread'),
-        isBotWorkspace
-      ),
-    [allThreads, storeData, names, t, isBotWorkspace]
-  )
-  const history = useThreadHistory(live, storeData, isBotWorkspace, allThreads)
   const { threads, doneThreads } = history
   const reopen = useRef<AbortController | null>(null)
   const confirm = useConfirmationDialog()

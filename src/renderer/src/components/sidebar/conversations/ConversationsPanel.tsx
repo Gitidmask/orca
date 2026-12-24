@@ -1,5 +1,3 @@
-import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { THREAD_HOME_GROUP_PREFIX } from '../../../../../shared/folder-workspaces/thread-home'
 import { watchChatOpenIntent } from '@/lib/agent-session/open/chat-open-intent'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -13,21 +11,28 @@ import {
 } from '@/lib/workspace/ownership/active-workspace-host'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useDeleteThread } from '../threads/use-delete-thread'
-import { ThreadCard, ThreadDoneButton } from '../threads/ThreadCard'
-import { ThreadDisplayMenu } from '../threads/ThreadDisplayMenu'
+import { ThreadDisplayMenu, useThreadDisplay } from '../threads/ThreadDisplayMenu'
 import { ThreadList } from '../threads/ThreadList'
-import { ThreadMenu } from '../threads/ThreadMenu'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { SidebarSectionHeader } from '../SidebarSectionHeader'
 import type { SidebarThread as AgentPaneThread } from '../threads/thread-history'
 import { useActivityThreadActionBindings } from '../../activity/thread-list/use-activity-thread-action-bindings'
 import { createThreadOwnerChangeCheck } from '../threads/start-thread'
+import { getActiveSidebarWorkspaceId } from '../../../../../shared/workspace/identity/workspace-scope'
+import type { MainWindowConversationTarget } from '../../../../../shared/window-ownership/main-window-view-request'
 import { useConversationHistory } from './conversation-history-context'
-import { CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT } from './conversation-reveal-current'
+import {
+  CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT,
+  consumePendingConversationReveal
+} from './conversation-reveal-request'
 import { planConversationRename } from './conversation-rename'
 import { renameClosedConversationSession } from './conversation-session-rename'
 import { useConversationSelectedKey } from './use-conversation-selected-key'
+import { useConversationWorkspaceList } from './use-conversation-workspace-list'
+import { ConversationThreadRow } from './ConversationThreadRow'
+import { ConversationWorkspaceGroupedList } from './ConversationWorkspaceGroupedList'
+import { ConversationWorkspaceScopeMenu } from './ConversationWorkspaceScopeMenu'
 
 const loadReopener = () => import('../threads/reopen-thread')
 const noBulkThreads: AgentPaneThread[] = []
@@ -56,8 +61,48 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const historyRef = useRef(history)
   const listRef = useRef<HTMLDivElement>(null)
   const selectedKey = useConversationSelectedKey(history)
+  const display = useThreadDisplay()
   const [revealRequest, setRevealRequest] = useState(0)
+  const [revealTarget, setRevealTarget] = useState<MainWindowConversationTarget | null>(null)
   const [renaming, setRenaming] = useState<{ paneKey: string; value: string } | null>(null)
+  const currentWorkspace = useAppStoreFields(
+    ['activeWorkspaceKey', 'activeWorktreeId', 'activeWorkspaceExecutionHostId'],
+    (state) => {
+      const workspaceId = getActiveSidebarWorkspaceId(
+        state.activeWorkspaceKey,
+        state.activeWorktreeId
+      )
+      return workspaceId
+        ? { workspaceId, hostId: state.activeWorkspaceExecutionHostId ?? null }
+        : null
+    }
+  )
+  const labels = useMemo(
+    () => ({
+      home: t('threads.home', 'Home'),
+      workspace: t('threads.workspace', 'Workspace')
+    }),
+    [t]
+  )
+  const {
+    allGroups,
+    effectiveScope,
+    setScope,
+    scopedThreads,
+    scopedClosedThreads,
+    scopedDoneThreads,
+    scopedClosedDoneThreads,
+    openGroups,
+    revealKey,
+    revealGroupId
+  } = useConversationWorkspaceList({
+    history,
+    currentWorkspace,
+    labels,
+    selectedKey,
+    revealRequest,
+    revealTarget
+  })
   const { selectThread, markThreadRead } = useActivityThreadActionBindings({
     visibleThreads: noBulkThreads,
     markAllReadThreads: noBulkThreads,
@@ -92,8 +137,18 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
     [profile]
   )
   useEffect(() => {
-    const handleReveal = (): void => setRevealRequest((value) => value + 1)
+    const handleReveal = (event: Event): void => {
+      consumePendingConversationReveal()
+      const detail = (event as CustomEvent<MainWindowConversationTarget | null | undefined>).detail
+      setRevealTarget(detail ?? null)
+      setRevealRequest((value) => value + 1)
+    }
     window.addEventListener(CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT, handleReveal)
+    const pending = consumePendingConversationReveal()
+    if (pending !== undefined) {
+      setRevealTarget(pending)
+      setRevealRequest((value) => value + 1)
+    }
     return () => {
       window.removeEventListener(CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT, handleReveal)
     }
@@ -139,6 +194,7 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
 
   const open = useMemo(
     () => (thread: AgentPaneThread) => {
+      setRevealTarget(null)
       onOpen()
       reopen.current?.abort()
       const saved = thread.saved
@@ -210,97 +266,77 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
     [onOpen, history, selectThread, markThreadRead, t, confirm]
   )
 
+  const renderThreadRow = (
+    thread: AgentPaneThread,
+    showWorkspaceIdentity = true
+  ): React.JSX.Element => (
+    <ConversationThreadRow
+      thread={thread}
+      history={history}
+      selected={selectedKey === thread.paneKey}
+      showWorkspaceIdentity={showWorkspaceIdentity}
+      renaming={renaming}
+      deleting={deleting}
+      focusAfterMove={focusAfterMove}
+      onOpen={open}
+      onBeginRename={beginRename}
+      onRenameChange={(paneKey, value) =>
+        setRenaming((current) => (current?.paneKey === paneKey ? { ...current, value } : current))
+      }
+      onRenameCommit={commitRename}
+      onRenameCancel={() => setRenaming(null)}
+      onDelete={(item) => void deleteThread(item)}
+    />
+  )
+
   return (
     <div data-conversations-panel="" className="flex min-h-0 flex-1 flex-col bg-worktree-sidebar">
       <SidebarSectionHeader
         title={t('appRail.conversations', 'Conversations')}
         sectionId="conversations"
-        actions={<ThreadDisplayMenu />}
+        actions={
+          <>
+            <ConversationWorkspaceScopeMenu
+              groups={allGroups}
+              scope={effectiveScope}
+              onChange={(next) => {
+                setScope(next)
+                setRevealTarget(null)
+              }}
+            />
+            <ThreadDisplayMenu />
+          </>
+        }
       />
       {history.ready ? (
         <div className="flex min-h-0 flex-1 flex-col [&>div]:min-h-0 [&>div]:flex-1">
-          <ThreadList
-            listRef={listRef}
-            closed={history.closed}
-            threads={history.threads}
-            doneThreads={history.doneThreads}
-            selectedKey={selectedKey}
-            revealRequest={revealRequest}
-            renderRow={(thread) => {
-              const record = history.records.get(thread.paneKey)
-              const groupId = projectGroupIdFromRepoId(thread.worktree.repoId)
-              const home = groupId?.startsWith(THREAD_HOME_GROUP_PREFIX)
-              const done = Boolean(record?.done || record?.archived)
-              const action = done
-                ? t('threads.reopen', 'Reopen thread')
-                : t('threads.markDone', 'Mark as done')
-              const editable = record && history.canEdit(record.key) && deleting !== record.key
-              const canToggle =
-                editable && !record.pendingClose && thread.paneKey !== `launch-${thread.tab.id}`
-              const activeRename = renaming?.paneKey === thread.paneKey ? renaming : null
-              const toggleDone = async () => {
-                try {
-                  await history.setDone(thread.paneKey, !done)
-                } catch {
-                  toast.error(t('threads.doneError', 'Could not save the thread status.'))
-                }
-              }
-              const card = (
-                <ThreadCard
-                  key={thread.paneKey}
-                  thread={thread}
-                  home={home}
-                  selected={selectedKey === thread.paneKey}
-                  open={open}
-                  rename={
-                    activeRename
-                      ? {
-                          value: activeRename.value,
-                          onChange: (value) =>
-                            setRenaming((current) =>
-                              current?.paneKey === thread.paneKey ? { ...current, value } : current
-                            ),
-                          onCommit: () => commitRename(thread, activeRename.value),
-                          onCancel: () => setRenaming(null)
-                        }
-                      : undefined
-                  }
-                  action={
-                    canToggle ? (
-                      <ThreadDoneButton
-                        done={done}
-                        label={[action, thread.paneTitle].join(' ')}
-                        onClick={(event) => {
-                          if (
-                            event.detail === 0 &&
-                            document.activeElement === event.currentTarget
-                          ) {
-                            focusAfterMove.current = event.currentTarget
-                          }
-                          void toggleDone()
-                        }}
-                      />
-                    ) : null
-                  }
-                />
-              )
-              return editable ? (
-                <ThreadMenu
-                  key={record.key}
-                  done={done}
-                  action={action}
-                  onToggle={canToggle ? toggleDone : undefined}
-                  onRename={record.pendingClose ? undefined : () => beginRename(thread)}
-                  disabled={!!deleting}
-                  onDelete={() => void deleteThread(thread)}
-                >
-                  {card}
-                </ThreadMenu>
-              ) : (
-                card
-              )
-            }}
-          />
+          {display.groupByWorkspace ? (
+            <ConversationWorkspaceGroupedList
+              listRef={listRef}
+              groups={openGroups}
+              doneThreads={scopedDoneThreads}
+              closedDoneThreads={scopedClosedDoneThreads}
+              selectedKey={selectedKey}
+              revealKey={revealKey}
+              revealGroupId={revealGroupId}
+              revealRequest={revealRequest}
+              renderRow={renderThreadRow}
+            />
+          ) : (
+            <ThreadList
+              listRef={listRef}
+              closed={{
+                threads: scopedClosedThreads,
+                doneThreads: scopedClosedDoneThreads
+              }}
+              threads={scopedThreads}
+              doneThreads={scopedDoneThreads}
+              selectedKey={selectedKey}
+              revealKey={revealKey}
+              revealRequest={revealRequest}
+              renderRow={(thread) => renderThreadRow(thread)}
+            />
+          )}
         </div>
       ) : null}
     </div>

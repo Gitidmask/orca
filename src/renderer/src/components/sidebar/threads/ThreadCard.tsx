@@ -17,6 +17,7 @@ import {
 } from '../../activity/threads/activity-thread-presentation'
 import type { SidebarThread as AgentPaneThread } from './thread-history'
 import type { AgentListStatus as ActivityThreadStatusId } from '../../../../../shared/agent-status/presentation/agent-list-status'
+import { ThreadRenameInput } from './ThreadRenameInput'
 
 export function ThreadDoneButton({
   done,
@@ -69,13 +70,22 @@ export const ThreadCard = memo(function ThreadCard({
   selected,
   action,
   home = false,
-  open
+  open,
+  rename,
+  showWorkspaceIdentity = true
 }: {
   thread: AgentPaneThread
   selected: boolean
   home?: boolean
   action?: ReactNode
   open: (thread: AgentPaneThread) => void
+  rename?: {
+    value: string
+    onChange: (value: string) => void
+    onCommit: () => void
+    onCancel: () => void
+  }
+  showWorkspaceIdentity?: boolean
 }) {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -93,14 +103,17 @@ export const ThreadCard = memo(function ThreadCard({
   const taskTitle =
     thread.paneTitle.trim() || workspace || project || t('threads.untitled', 'New thread')
   const location = [project, workspace !== project && workspace].filter(Boolean).join(' · ')
-  const badgeRepo = display.projectBadge && thread.repo
-  const showProject = display.projectName || (display.workspaceName && !workspace)
-  const subtitle = [
-    showProject && project,
-    display.workspaceName && !home && (!showProject || workspace !== project) && workspace
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const badgeRepo = showWorkspaceIdentity && display.projectBadge && thread.repo
+  const showProject =
+    showWorkspaceIdentity && (display.projectName || (display.workspaceName && !workspace))
+  const subtitle = showWorkspaceIdentity
+    ? [
+        showProject && project,
+        display.workspaceName && !home && (!showProject || workspace !== project) && workspace
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
   const pending = !thread.latestEvent && !thread.currentAgentState && !thread.paneEntry
   const status = thread.saved?.pendingClose
     ? t('threads.stopUnconfirmed', 'Could not confirm the agent stopped. Retry Delete thread.')
@@ -132,10 +145,15 @@ export const ThreadCard = memo(function ThreadCard({
           <button
             type="button"
             data-thread-target=""
+            data-thread-key={thread.paneKey}
             aria-current={selected || undefined}
             data-current={selected || undefined}
             aria-label={[taskTitle, agent, location, label].filter(Boolean).join(', ')}
-            onClick={() => open(thread)}
+            onClick={() => {
+              if (!rename) {
+                open(thread)
+              }
+            }}
             className="absolute inset-0 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring"
           />
         </TooltipTrigger>
@@ -181,19 +199,31 @@ export const ThreadCard = memo(function ThreadCard({
         )}
         <div className="min-w-0 flex-1">
           <span className="flex h-5 items-center gap-1.5">
-            <span
-              aria-hidden
-              className={cn(
-                'min-w-0 flex-1 truncate',
-                thread.unread
-                  ? 'font-medium text-foreground'
-                  : selected
-                    ? 'text-foreground'
-                    : 'text-foreground/70'
-              )}
-            >
-              {taskTitle}
-            </span>
+            {rename ? (
+              <ThreadRenameInput
+                value={rename.value}
+                ariaLabel={t('threads.renameInput', 'Rename conversation {{title}}', {
+                  title: taskTitle
+                })}
+                onChange={rename.onChange}
+                onCommit={rename.onCommit}
+                onCancel={rename.onCancel}
+              />
+            ) : (
+              <span
+                aria-hidden
+                className={cn(
+                  'min-w-0 flex-1 truncate',
+                  thread.unread
+                    ? 'font-medium text-foreground'
+                    : selected
+                      ? 'text-foreground'
+                      : 'text-foreground/70'
+                )}
+              >
+                {taskTitle}
+              </span>
+            )}
             {action}
             {showTime && (
               <span

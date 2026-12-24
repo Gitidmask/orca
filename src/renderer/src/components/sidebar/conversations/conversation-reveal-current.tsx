@@ -3,15 +3,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useOptionalConversationHistory } from './conversation-history-context'
 import { resolveConversationRevealTarget } from './conversation-reveal-target'
 import { useConversationSelectedKey } from './use-conversation-selected-key'
+import { requestConversationRevealCurrent } from './conversation-reveal-request'
 
-export const CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT = 'orca-reveal-current-conversation-request'
-
-export function requestConversationRevealCurrent(): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-  window.dispatchEvent(new Event(CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT))
-}
+export { CONVERSATION_REVEAL_CURRENT_REQUEST_EVENT } from './conversation-reveal-request'
 
 export type ConversationRevealCurrentControl = {
   label: string

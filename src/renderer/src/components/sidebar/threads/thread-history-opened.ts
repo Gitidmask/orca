@@ -1,4 +1,3 @@
-import type { AgentPaneThread } from '../../activity/threads/activity-thread-types'
 import type { ActivityThreadSnapshot } from '../../activity/threads/activity-thread-projection'
 import {
   isRemovedConversationWorkspace,
@@ -22,7 +21,7 @@ export type OpenedThreadHistory = {
 }
 
 export function projectOpenedThreadHistory(args: {
-  snapshots: readonly { thread: AgentPaneThread; row: SavedThread | null }[]
+  snapshots: readonly { thread: SidebarThread; row: SavedThread | null }[]
   migrated: ReturnType<typeof migrateThreadKeys>
   recent: Map<string, SavedThread>
   removedWorkspaces: ReadonlyMap<string, RemovedConversationWorkspace>
@@ -70,7 +69,7 @@ export function projectOpenedThreadHistory(args: {
               tab.worktreeId === row.workspace &&
               (!tab.executionHostId || tab.executionHostId === row.host)
           )
-        : row.pane !== deleted.pane
+        : row.pane !== deleted.pane || (row.resumedAt ?? 0) > (deleted.resumedAt ?? deleted.at)
       if (!reopened && !(row.turn && row.turn > (deleted.turn || deleted.at))) {
         if (deleted.key !== row.key) {
           updates.set(row.key, { ...deleted, key: row.key, provider: row.provider })
@@ -93,7 +92,14 @@ export function projectOpenedThreadHistory(args: {
       // Let the pending completion commit or roll back before retiring its key.
       if (saving.has(provisional)) {
         const incoming = { ...row, key: provisional }
-        const pending = mergeThread(incoming, prior, undefined, now, !!thread.tab.customTitle)
+        const pending = mergeThread(
+          incoming,
+          prior,
+          undefined,
+          now,
+          !!thread.tab.customTitle,
+          thread.standInTitle
+        )
         if (pending !== prior) {
           updates.set(provisional, pending)
         }
@@ -104,7 +110,7 @@ export function projectOpenedThreadHistory(args: {
       }
       removed.push(provisional)
     }
-    let record = mergeThread(row, old, prior, now, !!thread.tab.customTitle)
+    let record = mergeThread(row, old, prior, now, !!thread.tab.customTitle, thread.standInTitle)
     const launch = pendingLaunchForPane(row, thread.tab, lookup)
     if (launch && !record.pendingClose) {
       visible.add(launch.key)
@@ -119,7 +125,12 @@ export function projectOpenedThreadHistory(args: {
     list.push(
       record.at === thread.latestTimestamp && record.title === thread.paneTitle
         ? thread
-        : { ...thread, latestTimestamp: record.at, paneTitle: record.title }
+        : {
+            ...thread,
+            latestTimestamp: record.at,
+            paneTitle: record.title,
+            ...(record.title !== thread.paneTitle && { untitledChat: false })
+          }
     )
   }
   return { records, visible, updates, removed, threads, doneThreads }

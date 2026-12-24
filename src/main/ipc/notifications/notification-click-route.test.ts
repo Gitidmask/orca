@@ -6,6 +6,7 @@ import type { OwnerNotice } from '../../runtime/push/notifications/runtime-mobil
 import type { BotItemEventRecord } from '../../bots/bot-items-schema'
 import { makeTestBot } from '../../../shared/bots/bot.test-fixture'
 import { makeTestBotItem } from '../../../shared/bots/bot-item.test-fixture'
+import { workspaceIdentityOf } from '../../../shared/window-ownership/window-claims'
 
 const send = vi.fn()
 const selectWorkspace = vi.fn((_ws, opts?: { afterSelect?: (win: unknown) => void }) => {
@@ -15,8 +16,14 @@ const selectWorkspace = vi.fn((_ws, opts?: { afterSelect?: (win: unknown) => voi
 
 vi.mock('../../window/ownership/workspace-selection', () => ({ selectWorkspace }))
 
-const { openNotificationClickRoute, resolveChatNoticeClickRoute, resolveOwnerNoticeClickTarget } =
-  await import('./notification-click-route')
+const {
+  notificationConversationTarget,
+  openNotificationClickRoute,
+  ownerNoticeConversationTarget,
+  resolveChatNoticeClickRoute,
+  resolveNotificationClickRoute,
+  resolveOwnerNoticeClickTarget
+} = await import('./notification-click-route')
 const { notifyBotItemQuestion } = await import('../../bots/bot-item-question-notice')
 const { notifyBotCouldNotFinish } = await import('../../bots/bot-could-not-finish')
 
@@ -94,6 +101,43 @@ describe('resolveOwnerNoticeClickTarget', () => {
         botId: 'bot-1',
         target: { kind: 'home' }
       }
+    })
+  })
+
+  it('carries the notified workspace and chat into the conversations-panel click target', () => {
+    const worktreeId = 'repo-a::/repos/app'
+    const paneKey = 'tab-1:leaf-1'
+    const route = resolveNotificationClickRoute(worktreeId, paneKey, false)
+    assert(route)
+
+    expect(
+      notificationConversationTarget(route, workspaceIdentityOf('ssh:box', worktreeId))
+    ).toEqual({
+      worktreeId,
+      paneKey,
+      executionHostId: 'ssh:box'
+    })
+
+    const chatKey = chatPaneKey('session-1')
+    const chatNotice = {
+      worktreeId: 'folder:bot-home',
+      paneKey: chatKey,
+      botId: 'bot-1'
+    }
+    expect(ownerNoticeConversationTarget(resolveOwnerNoticeClickTarget(chatNotice))).toEqual({
+      worktreeId: 'folder:bot-home',
+      paneKey: chatKey,
+      executionHostId: 'local'
+    })
+
+    const itemNotice = {
+      worktreeId: 'folder:bot-home',
+      paneKey: botItemPaneKey('0b6e2f1a-4c3d-4e5f-8a9b-1c2d3e4f5a6b'),
+      botId: 'bot-1'
+    }
+    expect(ownerNoticeConversationTarget(resolveOwnerNoticeClickTarget(itemNotice))).toEqual({
+      worktreeId: 'folder:bot-home',
+      executionHostId: 'local'
     })
   })
 })

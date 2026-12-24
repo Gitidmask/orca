@@ -5,6 +5,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -22,6 +23,9 @@ export function ThreadDisplayMenu() {
   const t = useTranslate()
   const display = useThreadDisplay()
   const label = t('threads.display', 'Thread display')
+  const grouping = [
+    ['groupByWorkspace', t('threads.groupByWorkspace', 'Group by workspace')]
+  ] as const
   const options = [
     ['projectBadge', t('threads.projectBadge', 'Project badge')],
     ['workspaceName', t('threads.workspaceName', 'Workspace name')],
@@ -44,6 +48,21 @@ export function ThreadDisplayMenu() {
       </Tooltip>
       <DropdownMenuContent side="right" align="start" sideOffset={14}>
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        {grouping.map(([key, name]) => (
+          <DropdownMenuCheckboxItem
+            key={key}
+            checked={display[key]}
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(checked) =>
+              void appStoreActions.updateSettings({
+                threadRowDisplay: { ...display, [key]: checked === true }
+              })
+            }
+          >
+            {name}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
         {options.map(([key, name]) => (
           <DropdownMenuCheckboxItem
             key={key}

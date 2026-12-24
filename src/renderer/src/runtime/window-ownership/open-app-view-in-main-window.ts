@@ -6,6 +6,7 @@ import { openSkillsAfterSettings } from './open-skills-after-settings'
 import { appStoreActions } from '@/store/actions'
 import { useAppStore } from '@/store/index'
 import { openConversationsPanel } from '@/components/sidebar/conversations/conversation-panel-navigation'
+import { openConversationTargetInMainWindow } from '@/components/sidebar/conversations/conversation-target-open'
 
 function applyMainWindowViewRequest(
   request: OpenInMainWindowRequest,
@@ -54,7 +55,11 @@ function applyMainWindowViewRequest(
       store.openActivityPage()
       return
     case 'conversations':
-      openConversationsPanel()
+      if (request.conversationTarget) {
+        openConversationTargetInMainWindow(request.conversationTarget)
+      } else {
+        openConversationsPanel()
+      }
       return
     case 'app-update':
       store.setUpdateCardCollapsed(false)

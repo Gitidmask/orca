@@ -203,117 +203,118 @@ export function AppWorkspaceShell(props: {
       <ConversationHistoryProvider>
         {/* With or without the rail, the frame draws one card around the panes (main.css [data-shell-card]) so tabs
           and sidebar look the same either way; the content column paints nothing of its own. */}
-      <div
-        className="app-shell-frame flex flex-row flex-1 min-h-0 overflow-hidden"
-        data-shell-card=""
-        data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
-        data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
-        data-bot-window={layout.botWindowMode ? '' : undefined}
-      >
-        {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
-        <div className="flex flex-col flex-1 min-w-0 min-h-0">
-          {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-          {!layout.leftTitlebarChromeLayout.shouldMount ? (
-            <div className="titlebar">
-              <div
-                className="flex items-center shrink-0 mr-2"
-                // Why: a rail page lays the left segment out as Workspaces does for the saved state, so Back/Forward
-                // keep their x across the switch.
-                style={
-                  layout.listHiddenByRailPage && layout.savedSidebarOpen
-                    ? {
-                        width: layout.appRailWidth + layout.sidebarWidth,
-                        alignSelf: 'stretch',
-                        marginRight: 0
-                      }
-                    : undefined
-                }
-              >
-                {titlebarLeftControls}
+        <div
+          className="app-shell-frame flex flex-row flex-1 min-h-0 overflow-hidden"
+          data-shell-card=""
+          data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
+          data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
+          data-bot-window={layout.botWindowMode ? '' : undefined}
+        >
+          {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
+          <div className="flex flex-col flex-1 min-w-0 min-h-0">
+            {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
+            {!layout.leftTitlebarChromeLayout.shouldMount ? (
+              <div className="titlebar">
+                <div
+                  className="flex items-center shrink-0 mr-2"
+                  // Why: a rail page lays the left segment out as Workspaces does for the saved state, so Back/Forward
+                  // keep their x across the switch.
+                  style={
+                    layout.listHiddenByRailPage && layout.savedSidebarOpen
+                      ? {
+                          width: layout.appRailWidth + layout.sidebarWidth,
+                          alignSelf: 'stretch',
+                          marginRight: 0
+                        }
+                      : undefined
+                  }
+                >
+                  {titlebarLeftControls}
+                </div>
+                {titlebarMainStrip}
               </div>
-              {titlebarMainStrip}
-            </div>
-          ) : null}
-          <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
-            <AppShellLeftColumn
-              layout={layout}
-              titlebarLeftControls={titlebarLeftControls}
-              rail={<AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />}
-              list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
-            />
-            {/* Keeps the card's frame-colored shadow off the sidebar (main.css). */}
-            <div className="flex flex-1 min-w-0 min-h-0 overflow-clip" data-shell-card-slot="">
-              <div
-                className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
-                data-workspace-shell-content=""
-                data-shell-card-inset-left={insetCardLeft ? '' : undefined}
-                data-shell-card-below-header={cardBelowHeader ? '' : undefined}
-                data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
-                data-shell-card-settings={layout.activeView === 'settings' ? '' : undefined}
-                data-shell-card-page={layout.terminalWorkbenchVisible ? undefined : ''}
-                style={cardLeftTint}
-              >
-                {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
-                {layout.stackedSidebarOpen ? (
-                  <div className="titlebar">{titlebarMainStrip}</div>
-                ) : null}
-                {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
-                <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
-                  {/* Use the window edge and account for the open header's bottom border. */}
-                  {showsFloatingRightSidebarToggle(layout) && (
-                    <div
-                      data-window-controls-inset=""
-                      className="fixed top-0 right-(--window-controls-width) z-10 flex h-(--app-header-height) items-center pb-px right-sidebar-header-no-drag"
-                    >
-                      <RightSidebarToggle />
-                    </div>
-                  )}
-                  <div
-                    ref={pageColumnRef}
-                    data-app-page-column=""
-                    // Isolate non-workspace pages so sticky headers stay below the rail, sidebar handles, and floating panels.
-                    className={
-                      layout.terminalWorkbenchVisible
-                        ? 'relative flex flex-1 min-w-0 min-h-0 flex-col'
-                        : 'relative isolate flex flex-1 min-w-0 min-h-0 flex-col'
-                    }
-                  >
-                    {layout.shouldMountTerminalWorkbench ? (
-                      <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
-                        <Suspense fallback={null}>
-                          <RecoverableRenderErrorBoundary
-                            boundaryId="terminal.workbench"
-                            surface="terminal-workbench"
-                            resetKey="terminal"
-                            title={t(
-                              'auto.App.5a9519aef0',
-                              'The workspace workbench hit an error.'
-                            )}
-                            description={t(
-                              'auto.App.98d4ea2823',
-                              'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
-                            )}
-                          >
-                            <Terminal />
-                          </RecoverableRenderErrorBoundary>
-                        </Suspense>
-                      </TerminalWorkbenchContainer>
-                    ) : null}
-                    <Suspense fallback={null}>
-                      <RecoverableRenderErrorBoundary
-                        boundaryId={`page.${layout.activeView}`}
-                        surface="page"
-                        resetKey={layout.activeView}
-                        title={t('auto.App.b7a714db1e', 'This page hit an error.')}
-                        description={t(
-                          'auto.App.03a14f6b5b',
-                          'Retry the page or navigate to another Orca surface.'
-                        )}
+            ) : null}
+            <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+              <AppShellLeftColumn
+                layout={layout}
+                titlebarLeftControls={titlebarLeftControls}
+                rail={<AppRail listVisible={leftListOpen} style={layout.leftSidebarStyle} />}
+                list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
+              />
+              {/* Keeps the card's frame-colored shadow off the sidebar (main.css). */}
+              <div className="flex flex-1 min-w-0 min-h-0 overflow-clip" data-shell-card-slot="">
+                <div
+                  className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
+                  data-workspace-shell-content=""
+                  data-shell-card-inset-left={insetCardLeft ? '' : undefined}
+                  data-shell-card-below-header={cardBelowHeader ? '' : undefined}
+                  data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
+                  data-shell-card-settings={layout.activeView === 'settings' ? '' : undefined}
+                  data-shell-card-page={layout.terminalWorkbenchVisible ? undefined : ''}
+                  style={cardLeftTint}
+                >
+                  {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
+                  {layout.stackedSidebarOpen ? (
+                    <div className="titlebar">{titlebarMainStrip}</div>
+                  ) : null}
+                  {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
+                  <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
+                    {/* Use the window edge and account for the open header's bottom border. */}
+                    {showsFloatingRightSidebarToggle(layout) && (
+                      <div
+                        data-window-controls-inset=""
+                        className="fixed top-0 right-(--window-controls-width) z-10 flex h-(--app-header-height) items-center pb-px right-sidebar-header-no-drag"
                       >
-                        <ActivePage layout={layout} />
-                      </RecoverableRenderErrorBoundary>
-                    </Suspense>
-                    <SharedBotPendingPageHost />
+                        <RightSidebarToggle />
+                      </div>
+                    )}
+                    <div
+                      ref={pageColumnRef}
+                      data-app-page-column=""
+                      // Isolate non-workspace pages so sticky headers stay below the rail, sidebar handles, and floating panels.
+                      className={
+                        layout.terminalWorkbenchVisible
+                          ? 'relative flex flex-1 min-w-0 min-h-0 flex-col'
+                          : 'relative isolate flex flex-1 min-w-0 min-h-0 flex-col'
+                      }
+                    >
+                      {layout.shouldMountTerminalWorkbench ? (
+                        <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
+                          <Suspense fallback={null}>
+                            <RecoverableRenderErrorBoundary
+                              boundaryId="terminal.workbench"
+                              surface="terminal-workbench"
+                              resetKey="terminal"
+                              title={t(
+                                'auto.App.5a9519aef0',
+                                'The workspace workbench hit an error.'
+                              )}
+                              description={t(
+                                'auto.App.98d4ea2823',
+                                'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
+                              )}
+                            >
+                              <Terminal />
+                            </RecoverableRenderErrorBoundary>
+                          </Suspense>
+                        </TerminalWorkbenchContainer>
+                      ) : null}
+                      <Suspense fallback={null}>
+                        <RecoverableRenderErrorBoundary
+                          boundaryId={`page.${layout.activeView}`}
+                          surface="page"
+                          resetKey={layout.activeView}
+                          title={t('auto.App.b7a714db1e', 'This page hit an error.')}
+                          description={t(
+                            'auto.App.03a14f6b5b',
+                            'Retry the page or navigate to another Orca surface.'
+                          )}
+                        >
+                          <ActivePage layout={layout} />
+                        </RecoverableRenderErrorBoundary>
+                      </Suspense>
+                      <SharedBotPendingPageHost />
+                    </div>
                   </div>
                 </div>
               </div>

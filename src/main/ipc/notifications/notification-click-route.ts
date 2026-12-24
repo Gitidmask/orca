@@ -9,6 +9,11 @@ import { selectWorkspace } from '../../window/ownership/workspace-selection'
 import { botItemUidOfPaneKey } from '../../../shared/bots/bot-notification-pane-keys'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { BotOpenRequest } from '../../../shared/window-ownership/bot-open-request'
+import type { MainWindowConversationTarget } from '../../../shared/window-ownership/main-window-view-request'
+import {
+  getExecutionHostIdFromWorktreeHostIdentity,
+  getWorktreeIdFromHostIdentity
+} from '../../../shared/worktree/host-qualified-identity'
 
 export type NotificationClickRoute = {
   worktreeId: string
@@ -76,6 +81,36 @@ export function resolveOwnerNoticeClickTarget(notice: {
       botId,
       target: itemUid ? { kind: 'item', uid: itemUid } : { kind: 'home' }
     }
+  }
+}
+
+export function notificationConversationTarget(
+  route: NotificationClickRoute,
+  workspaceIdentity?: WorkspaceIdentity | null
+): MainWindowConversationTarget {
+  const identity = workspaceIdentity ?? workspaceIdentityFor(route.worktreeId)
+  const executionHostId = getExecutionHostIdFromWorktreeHostIdentity(identity)
+  return {
+    worktreeId: getWorktreeIdFromHostIdentity(identity),
+    ...(route.paneKey ? { paneKey: route.paneKey } : {}),
+    ...(executionHostId ? { executionHostId } : {})
+  }
+}
+
+export function ownerNoticeConversationTarget(
+  target: OwnerNoticeClickTarget | null
+): MainWindowConversationTarget | undefined {
+  if (!target) {
+    return undefined
+  }
+  if (target.kind === 'route') {
+    return notificationConversationTarget(target.route)
+  }
+  const identity = workspaceIdentityFor(target.request.homeWorkspaceKey, target.request.hostId)
+  const executionHostId = getExecutionHostIdFromWorktreeHostIdentity(identity)
+  return {
+    worktreeId: getWorktreeIdFromHostIdentity(identity),
+    ...(executionHostId ? { executionHostId } : {})
   }
 }
 

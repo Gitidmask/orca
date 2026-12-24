@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { SidebarThread } from '../threads/thread-record'
+import {
+  filterConversationThreadsByScope,
+  filterConversationWorkspaceGroups,
+  groupConversationThreads,
+  resolveConversationWorkspaceScope
+} from './conversation-workspace-groups'
+
+const labels = { home: 'Home', workspace: 'Workspace' }
+
+function makeThread(input: {
+  paneKey: string
+  worktreeId: string
+  repoId: string
+  repoName: string | null
+  workspaceName: string
+  hostId: ExecutionHostId
+  latestTimestamp: number
+}): SidebarThread {
+  const repo = input.repoName
+    ? {
+        id: input.repoId,
+        path: `/repos/${input.repoId}`,
+        displayName: input.repoName,
+        badgeColor: '',
+        addedAt: 0
+      }
+    : null
+  return {
+    paneKey: input.paneKey,
+    paneTitle: input.paneKey,
+    worktree: {
+      id: input.worktreeId,
+      repoId: input.repoId,
+      hostId: input.hostId,
+      displayName: input.workspaceName,
+      branch: input.workspaceName,
+      isArchived: false
+    },
+    repo,
+    latestTimestamp: input.latestTimestamp
+  } as SidebarThread
+}
+
+describe('conversation workspace groups', () => {
+  it('groups by host-qualified workspace, pins the current workspace, and sorts its threads', () => {
+    const worktreeId = 'repo-a::/repo-a'
+    const localEarly = makeThread({
+      paneKey: 'local-early',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'local',
+      latestTimestamp: 100
+    })
+    const localClosed = makeThread({
+      paneKey: 'local-closed',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'local',
+      latestTimestamp: 200
+    })
+    const localLate = makeThread({
+      paneKey: 'local-late',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'local',
+      latestTimestamp: 400
+    })
+    const remote = makeThread({
+      paneKey: 'remote',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'ssh:box' as ExecutionHostId,
+      latestTimestamp: 300
+    })
+
+    const groups = groupConversationThreads({
+      threads: [localEarly, remote, localLate],
+      closedThreads: [localClosed],
+      currentWorkspace: { workspaceId: worktreeId, hostId: 'ssh:box' as ExecutionHostId },
+      labels
+    })
+
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toMatchObject({
+      workspaceId: worktreeId,
+      hostId: 'ssh:box',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      current: true
+    })
+    expect(groups[0]?.threads.map((thread) => thread.paneKey)).toEqual(['remote'])
+    expect(groups[1]).toMatchObject({
+      workspaceId: worktreeId,
+      hostId: 'local',
+      current: false
+    })
+    expect(groups[1]?.threads.map((thread) => thread.paneKey)).toEqual([
+      'local-late',
+      'local-closed',
+      'local-early'
+    ])
+  })
+
+  it('filters both groups and standalone threads by the selected workspace scope', () => {
+    const worktreeId = 'repo-a::/repo-a'
+    const local = makeThread({
+      paneKey: 'local',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'local',
+      latestTimestamp: 200
+    })
+    const remote = makeThread({
+      paneKey: 'remote',
+      worktreeId,
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'ssh:box' as ExecutionHostId,
+      latestTimestamp: 400
+    })
+    const other = makeThread({
+      paneKey: 'other',
+      worktreeId: 'repo-b::/repo-b',
+      repoId: 'repo-b',
+      repoName: 'light-fims',
+      workspaceName: 'feat/ultra-outbound-frontend',
+      hostId: 'local',
+      latestTimestamp: 300
+    })
+    const currentWorkspace = { workspaceId: worktreeId, hostId: 'ssh:box' as ExecutionHostId }
+    const groups = groupConversationThreads({
+      threads: [local, remote, other],
+      currentWorkspace,
+      labels
+    })
+    const localGroup = groups.find((group) => group.hostId === 'local' && group.repoName === 'orca')
+    const remoteGroup = groups.find((group) => group.hostId === 'ssh:box')
+
+    expect(filterConversationWorkspaceGroups(groups, { kind: 'current' })).toEqual([remoteGroup])
+    expect(
+      filterConversationWorkspaceGroups(groups, {
+        kind: 'workspace',
+        groupId: localGroup!.id
+      })
+    ).toEqual([localGroup])
+    expect(filterConversationWorkspaceGroups(groups, { kind: 'all' })).toEqual(groups)
+    expect(
+      filterConversationThreadsByScope({
+        threads: [local, remote, other],
+        scope: { kind: 'current' },
+        currentWorkspace,
+        labels
+      }).map((thread) => thread.paneKey)
+    ).toEqual(['remote'])
+    expect(
+      filterConversationThreadsByScope({
+        threads: [local, remote, other],
+        scope: { kind: 'workspace', groupId: localGroup!.id },
+        currentWorkspace,
+        labels
+      }).map((thread) => thread.paneKey)
+    ).toEqual(['local'])
+  })
+
+  it('falls back to all workspaces when a selected scope no longer exists', () => {
+    const thread = makeThread({
+      paneKey: 'local',
+      worktreeId: 'repo-a::/repo-a',
+      repoId: 'repo-a',
+      repoName: 'orca',
+      workspaceName: 'self-custome',
+      hostId: 'local',
+      latestTimestamp: 200
+    })
+    const groups = groupConversationThreads({
+      threads: [thread],
+      currentWorkspace: null,
+      labels
+    })
+
+    expect(
+      resolveConversationWorkspaceScope(groups, {
+        kind: 'workspace',
+        groupId: 'ssh:gone|repo-a::/repo-a'
+      })
+    ).toEqual({ kind: 'all' })
+    expect(resolveConversationWorkspaceScope(groups, { kind: 'current' })).toEqual({
+      kind: 'all'
+    })
+    expect(
+      resolveConversationWorkspaceScope(groups, {
+        kind: 'workspace',
+        groupId: groups[0]!.id
+      })
+    ).toEqual({ kind: 'workspace', groupId: groups[0]!.id })
+  })
+})
