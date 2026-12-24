@@ -28,8 +28,8 @@ function WorkspaceGroupHeader({
   onToggle: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const repoName = group.repoName
-  const name = [repoName, group.workspaceName].filter(Boolean).join(' · ')
+  const repoName = group.repoName !== group.workspaceName ? group.repoName : null
+  const name = repoName ? `${repoName} · ${group.workspaceName}` : group.workspaceName
   const iconSize = 24 * scale
   const actionLabel = expanded
     ? t('threads.collapseWorkspace', 'Collapse {{workspace}}', { workspace: name })
@@ -58,31 +58,22 @@ function WorkspaceGroupHeader({
           }}
         />
       )}
-      <span className="flex min-w-0 flex-1 flex-col justify-center">
-        {(repoName || group.current) && (
-          <span className="flex min-w-0 items-center gap-1.5">
-            {repoName && (
-              <span
-                className="truncate"
-                style={{ fontSize: `${14 * scale}px`, lineHeight: `${20 * scale}px` }}
-              >
-                {repoName}
-              </span>
-            )}
-            {group.current && (
-              <span className="shrink-0 rounded bg-worktree-sidebar-accent px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
-                {t('threads.currentLabel', 'Current')}
-              </span>
-            )}
+      <span
+        className="min-w-0 flex-1 truncate"
+        style={{ fontSize: `${18 * scale}px`, lineHeight: `${24 * scale}px` }}
+      >
+        {repoName && (
+          <span className="text-muted-foreground" style={{ fontSize: `${14 * scale}px` }}>
+            {repoName} ·{' '}
           </span>
         )}
-        <span
-          className="truncate font-semibold text-foreground"
-          style={{ fontSize: `${18 * scale}px`, lineHeight: `${24 * scale}px` }}
-        >
-          {group.workspaceName}
-        </span>
+        <span className="font-semibold text-foreground">{group.workspaceName}</span>
       </span>
+      {group.current && (
+        <span className="shrink-0 rounded bg-worktree-sidebar-accent px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+          {t('threads.currentLabel', 'Current')}
+        </span>
+      )}
       <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-worktree-sidebar-accent px-1.5 text-xs tabular-nums text-muted-foreground">
         {group.threads.length}
       </span>
