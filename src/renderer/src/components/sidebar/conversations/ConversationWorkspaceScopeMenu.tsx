@@ -62,7 +62,7 @@ export function ConversationWorkspaceScopeMenu({
               variant="ghost-muted"
               size="toolbar"
               aria-label={`${scopeLabel}: ${triggerLabel}`}
-              className="max-w-28 gap-1 px-2 text-xs font-normal"
+              className="max-w-28"
             >
               <span className="min-w-0 truncate">{triggerLabel}</span>
               <ChevronDown className="size-3 shrink-0 opacity-60" />

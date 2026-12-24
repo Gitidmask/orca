@@ -9,6 +9,7 @@ import {
   captureWorkspaceSelection,
   isWorkspaceSelected
 } from '@/lib/workspace/ownership/active-workspace-host'
+import { useShallow } from '@/store/shallow'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useDeleteThread } from '../threads/use-delete-thread'
 import { ThreadDisplayMenu, useThreadDisplay } from '../threads/ThreadDisplayMenu'
@@ -67,7 +68,7 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const [renaming, setRenaming] = useState<{ paneKey: string; value: string } | null>(null)
   const currentWorkspace = useAppStoreFields(
     ['activeWorkspaceKey', 'activeWorktreeId', 'activeWorkspaceExecutionHostId'],
-    (state) => {
+    useShallow((state) => {
       const workspaceId = getActiveSidebarWorkspaceId(
         state.activeWorkspaceKey,
         state.activeWorktreeId
@@ -75,7 +76,7 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
       return workspaceId
         ? { workspaceId, hostId: state.activeWorkspaceExecutionHostId ?? null }
         : null
-    }
+    })
   )
   const labels = useMemo(
     () => ({
@@ -113,6 +114,9 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   const confirm = useConfirmationDialog()
   const { deleting, deleteThread } = useDeleteThread(history, reopen)
   const focusAfterMove = useRef<HTMLButtonElement | null>(null)
+  const rememberFocusAfterMove = (element: HTMLButtonElement): void => {
+    focusAfterMove.current = element
+  }
 
   useEffect(() => {
     historyRef.current = history
@@ -139,7 +143,10 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
   useEffect(() => {
     const handleReveal = (event: Event): void => {
       consumePendingConversationReveal()
-      const detail = (event as CustomEvent<MainWindowConversationTarget | null | undefined>).detail
+      if (!(event instanceof CustomEvent)) {
+        return
+      }
+      const detail: MainWindowConversationTarget | null | undefined = event.detail
       setRevealTarget(detail ?? null)
       setRevealRequest((value) => value + 1)
     }
@@ -277,7 +284,7 @@ export function ConversationsPanel({ onOpen }: { onOpen: () => void }): React.JS
       showWorkspaceIdentity={showWorkspaceIdentity}
       renaming={renaming}
       deleting={deleting}
-      focusAfterMove={focusAfterMove}
+      onFocusAfterMove={rememberFocusAfterMove}
       onOpen={open}
       onBeginRename={beginRename}
       onRenameChange={(paneKey, value) =>

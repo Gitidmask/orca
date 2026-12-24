@@ -20,7 +20,19 @@ function makeThread(input: {
       displayName: 'self-custome',
       branch: 'self-custome',
       hostId: input.hostId ?? 'local',
-      isArchived: false
+      comment: '',
+      linkedIssue: null,
+      linkedPR: null,
+      linkedLinearIssue: null,
+      isArchived: false,
+      isUnread: false,
+      isPinned: false,
+      sortOrder: 0,
+      lastActivityAt: 0,
+      path: `/repos/${worktreeId}`,
+      head: '0000000',
+      isBare: false,
+      isMainWorktree: false
     },
     repo: {
       id: 'repo-a',
@@ -40,16 +52,23 @@ function makeThread(input: {
       sortOrder: 0
     },
     agentType: 'claude',
+    currentAgentState: null,
+    currentAgentEntry: null,
+    responsePreview: '',
     latestTimestamp: 100,
+    latestEvent: null,
+    events: [],
     unread: false,
-    saved: input.saved
-  } as SidebarThread
+    ...(input.saved !== undefined ? { saved: input.saved } : {})
+  }
 }
 
-function saved(overrides: Partial<NonNullable<SidebarThread['saved']>> = {}) {
+function saved(
+  overrides: Partial<NonNullable<SidebarThread['saved']>> = {}
+): NonNullable<SidebarThread['saved']> {
   return {
     key: 'saved-key',
-    host: 'local' as ExecutionHostId,
+    host: 'local',
     workspace: 'repo-a::/repo-a',
     agent: 'claude',
     title: 'Fix login',
@@ -66,7 +85,7 @@ describe('conversation notification targets', () => {
     const live = makeThread({ paneKey: 'terminal-tab:leaf-1' })
     const remote = makeThread({
       paneKey: 'terminal-tab:leaf-1',
-      hostId: 'ssh:box' as ExecutionHostId
+      hostId: 'ssh:box'
     })
 
     expect(
@@ -107,7 +126,7 @@ describe('conversation notification targets', () => {
   it('does not match another host or a workspace-only notice to a conversation', () => {
     const remote = makeThread({
       paneKey: 'terminal-tab:leaf-1',
-      hostId: 'ssh:box' as ExecutionHostId
+      hostId: 'ssh:box'
     })
     expect(
       findConversationNotificationTargetThread([remote], {
@@ -119,7 +138,7 @@ describe('conversation notification targets', () => {
     expect(
       findConversationNotificationTargetThread([remote], {
         worktreeId: 'repo-a::/repo-a',
-        executionHostId: 'ssh:box' as ExecutionHostId
+        executionHostId: 'ssh:box'
       })
     ).toBeUndefined()
   })

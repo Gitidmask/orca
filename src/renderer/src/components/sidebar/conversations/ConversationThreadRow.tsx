@@ -14,7 +14,7 @@ export function ConversationThreadRow({
   showWorkspaceIdentity,
   renaming,
   deleting,
-  focusAfterMove,
+  onFocusAfterMove,
   onOpen,
   onBeginRename,
   onRenameChange,
@@ -28,7 +28,7 @@ export function ConversationThreadRow({
   showWorkspaceIdentity: boolean
   renaming: { paneKey: string; value: string } | null
   deleting: string | null
-  focusAfterMove: { current: HTMLButtonElement | null }
+  onFocusAfterMove: (element: HTMLButtonElement) => void
   onOpen: (thread: SidebarThread) => void
   onBeginRename: (thread: SidebarThread) => void
   onRenameChange: (paneKey: string, value: string) => void
@@ -78,7 +78,7 @@ export function ConversationThreadRow({
             title={thread.paneTitle.trim()}
             onClick={(event) => {
               if (event.detail === 0 && document.activeElement === event.currentTarget) {
-                focusAfterMove.current = event.currentTarget
+                onFocusAfterMove(event.currentTarget)
               }
               void toggleDone()
             }}

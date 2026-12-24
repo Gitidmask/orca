@@ -128,26 +128,45 @@ export function ConversationWorkspaceGroupedList({
         : undefined
       : selectedKey
   const activeRowKey = revealKey ?? selectedKey
-  const previousSelection = useRef({ key: selectedKey, groupId: selectedGroupId })
   const handledReveal = useRef<number | undefined>(revealRequest)
-
-  useLayoutEffect(() => {
-    const previous = previousSelection.current
-    previousSelection.current = { key: selectedKey, groupId: selectedGroupId }
-    if (previous.key === selectedKey && previous.groupId === selectedGroupId) {
-      return
+  const [selectionSnapshot, setSelectionSnapshot] = useState({
+    key: selectedKey,
+    groupId: selectedGroupId
+  })
+  const [revealSnapshot, setRevealSnapshot] = useState(revealRequest)
+  const selectionChanged =
+    selectionSnapshot.key !== selectedKey || selectionSnapshot.groupId !== selectedGroupId
+  const revealChanged = revealSnapshot !== revealRequest
+  if (selectionChanged || revealChanged) {
+    let nextCollapsed = collapsed
+    if (selectionChanged && selectedGroupId && nextCollapsed.has(selectedGroupId)) {
+      const next = new Set(nextCollapsed)
+      next.delete(selectedGroupId)
+      nextCollapsed = next
     }
-    if (selectedGroupId) {
-      setCollapsed((current) => {
-        if (!current.has(selectedGroupId)) {
-          return current
-        }
-        const next = new Set(current)
-        next.delete(selectedGroupId)
-        return next
-      })
+    if (
+      revealChanged &&
+      revealInOpen &&
+      revealOpenGroupId &&
+      nextCollapsed.has(revealOpenGroupId)
+    ) {
+      const next = new Set(nextCollapsed)
+      next.delete(revealOpenGroupId)
+      nextCollapsed = next
     }
-  }, [selectedGroupId, selectedKey])
+    if (nextCollapsed !== collapsed) {
+      setCollapsed(nextCollapsed)
+    }
+    if (selectionChanged) {
+      setSelectionSnapshot({ key: selectedKey, groupId: selectedGroupId })
+    }
+    if (revealChanged) {
+      setRevealSnapshot(revealRequest)
+      if (revealInDone && !doneExpanded) {
+        setDoneExpanded(true)
+      }
+    }
+  }
 
   useLayoutEffect(() => {
     if (!scroller) {
@@ -167,18 +186,6 @@ export function ConversationWorkspaceGroupedList({
     }
     if (!revealInOpen && !revealInDone) {
       handledReveal.current = revealRequest
-      return
-    }
-    if (revealInOpen && revealOpenGroupId && collapsed.has(revealOpenGroupId)) {
-      setCollapsed((current) => {
-        const next = new Set(current)
-        next.delete(revealOpenGroupId)
-        return next
-      })
-      return
-    }
-    if (revealInDone && !doneExpanded) {
-      setDoneExpanded(true)
       return
     }
     if (!scroller) {
@@ -211,8 +218,6 @@ export function ConversationWorkspaceGroupedList({
       }
     })
   }, [
-    collapsed,
-    doneExpanded,
     revealGroupId,
     revealInDone,
     revealInOpen,
@@ -220,8 +225,7 @@ export function ConversationWorkspaceGroupedList({
     revealOpenGroupId,
     revealRequest,
     revealTargetKey,
-    scroller,
-    selectedKey
+    scroller
   ])
 
   const toggle = (groupId: string): void => {

@@ -5,7 +5,8 @@ import {
   filterConversationThreadsByScope,
   filterConversationWorkspaceGroups,
   groupConversationThreads,
-  resolveConversationWorkspaceScope
+  resolveConversationWorkspaceScope,
+  type ConversationWorkspaceSelection
 } from './conversation-workspace-groups'
 
 const labels = { home: 'Home', workspace: 'Workspace' }
@@ -37,11 +38,40 @@ function makeThread(input: {
       hostId: input.hostId,
       displayName: input.workspaceName,
       branch: input.workspaceName,
-      isArchived: false
+      comment: '',
+      linkedIssue: null,
+      linkedPR: null,
+      linkedLinearIssue: null,
+      isArchived: false,
+      isUnread: false,
+      isPinned: false,
+      sortOrder: 0,
+      lastActivityAt: 0,
+      path: `/repos/${input.worktreeId}`,
+      head: '0000000',
+      isBare: false,
+      isMainWorktree: false
     },
     repo,
-    latestTimestamp: input.latestTimestamp
-  } as SidebarThread
+    tab: {
+      id: 'tab-1',
+      ptyId: null,
+      worktreeId: input.worktreeId,
+      title: input.paneKey,
+      customTitle: null,
+      color: null,
+      sortOrder: 0,
+      createdAt: 0
+    },
+    agentType: 'claude',
+    currentAgentState: null,
+    currentAgentEntry: null,
+    responsePreview: '',
+    latestTimestamp: input.latestTimestamp,
+    latestEvent: null,
+    events: [],
+    unread: false
+  }
 }
 
 describe('conversation workspace groups', () => {
@@ -80,14 +110,14 @@ describe('conversation workspace groups', () => {
       repoId: 'repo-a',
       repoName: 'orca',
       workspaceName: 'self-custome',
-      hostId: 'ssh:box' as ExecutionHostId,
+      hostId: 'ssh:box',
       latestTimestamp: 300
     })
 
     const groups = groupConversationThreads({
       threads: [localEarly, remote, localLate],
       closedThreads: [localClosed],
-      currentWorkspace: { workspaceId: worktreeId, hostId: 'ssh:box' as ExecutionHostId },
+      currentWorkspace: { workspaceId: worktreeId, hostId: 'ssh:box' },
       labels
     })
 
@@ -129,7 +159,7 @@ describe('conversation workspace groups', () => {
       repoId: 'repo-a',
       repoName: 'orca',
       workspaceName: 'self-custome',
-      hostId: 'ssh:box' as ExecutionHostId,
+      hostId: 'ssh:box',
       latestTimestamp: 400
     })
     const other = makeThread({
@@ -141,7 +171,10 @@ describe('conversation workspace groups', () => {
       hostId: 'local',
       latestTimestamp: 300
     })
-    const currentWorkspace = { workspaceId: worktreeId, hostId: 'ssh:box' as ExecutionHostId }
+    const currentWorkspace: ConversationWorkspaceSelection = {
+      workspaceId: worktreeId,
+      hostId: 'ssh:box'
+    }
     const groups = groupConversationThreads({
       threads: [local, remote, other],
       currentWorkspace,
